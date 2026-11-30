@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>منصة تقييم الطلاب - د / سامي محمد العمر | ثانوية الأمير عبد المجيد</title>
+    <title>منصة تقييم الطلاب - د / سامي محمد العمر | ثانوية الأمير عبدالمجيد بن عبدالعزيز</title>
     <!-- Tailwind CSS & FontAwesome & Chart.js -->
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -22,6 +22,49 @@
         input[type=number]::-webkit-inner-spin-button, 
         input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
         input[type=number] { -moz-appearance: textfield; }
+
+        /* حركات البطاقة العائمة للساعة والمؤقت */
+        @keyframes floatingGentle {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+        }
+        .floating-motion {
+            animation: floatingGentle 3.2s ease-in-out infinite;
+        }
+        .floating-motion.is-dragging {
+            animation: none !important;
+            transform: scale(1.04);
+        }
+
+        /* نبض خاص لعدّاد الحصة عند التشغيل أو عند نهاية الدقيقة */
+        @keyframes timerPulseUrgent {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 10px 25px -5px rgba(245, 158, 11, 0.35), 0 0 0 0 rgba(245, 158, 11, 0.7);
+            }
+            50% {
+                transform: scale(1.06);
+                box-shadow: 0 14px 30px -5px rgba(244, 63, 94, 0.55), 0 0 0 10px rgba(244, 63, 94, 0);
+            }
+        }
+        .timer-minute-pulse {
+            animation: timerPulseUrgent 0.95s ease-in-out infinite !important;
+            border-color: #fb7185 !important;
+        }
+
+        @keyframes timerHeartbeat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.18); }
+        }
+        .timer-active-beat {
+            animation: timerHeartbeat 1s infinite ease-in-out;
+        }
+
+        #floatingClockBadge {
+            touch-action: none;
+            user-select: none;
+        }
+
         @media print {
             .no-print { display: none !important; }
             .print-only { display: block !important; }
@@ -65,7 +108,7 @@
         <div class="max-w-7xl mx-auto px-4 flex items-center justify-between h-14">
             <div class="flex items-center gap-2 font-black text-amber-400 text-sm md:text-base">
                 <i class="fas fa-graduation-cap text-lg"></i>
-                <span>ثانوية الأمير عبد المجيد</span>
+                <span>ثانوية الأمير عبدالمجيد بن عبدالعزيز</span>
             </div>
             <div class="flex items-center bg-slate-800 p-1 rounded-xl border border-slate-700 text-xs font-black">
                 <button id="btnNavTeacher" onclick="switchMode('teacher')" class="px-4 py-1.5 rounded-lg bg-blue-700 text-white transition flex items-center gap-2">
@@ -81,12 +124,9 @@
     <header id="mainHeaderBanner" class="bg-royal-header text-white py-8 px-4 shadow-lg no-print">
         <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
             <div class="flex items-center gap-4 text-center md:text-right">
-                <div class="w-16 h-16 bg-white/10 backdrop-blur rounded-2xl flex items-center justify-center text-3xl border border-white/20 shadow-inner">
-                    <i class="fas fa-book-quran text-amber-300"></i>
-                </div>
                 <div>
                     <div class="inline-flex items-center gap-2 px-3 py-0.5 bg-amber-400/20 text-amber-300 border border-amber-400/30 rounded-full text-xs font-black mb-1">
-                        <span>مادة القرآن الكريم والتربية الإسلامية</span>
+                        <span>مادة القرآن الكريم وتفسيره</span>
                     </div>
                     <h1 class="text-2xl md:text-3xl font-black tracking-tight">كشف درجات التقييم (متوسط المحاولات المدخلة لكل فرع)</h1>
                     <p class="text-slate-200 text-xs md:text-sm font-black mt-1">إعداد المعلم: <span class="text-amber-300 font-black">د / سامي محمد العمر 🎓</span></p>
@@ -279,6 +319,77 @@
         </div>
     </div>
 
+    <!-- البطاقة العائمة الموحدة: الساعة المتحركة + عداد زمن الحصة التنازلي + توقيع د / سامي محمد العمر -->
+    <div id="floatingClockBadge" class="fixed bottom-14 right-4 z-[65] floating-motion bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 hover:from-slate-800 hover:to-blue-900 backdrop-blur-md text-white border border-amber-400/50 rounded-2xl px-3.5 py-2.5 shadow-2xl transition-colors duration-300 cursor-grab active:cursor-grabbing no-print" title="اسحب البطاقة لأي مكان في الصفحة">
+        <div class="flex items-center gap-2.5">
+            <!-- قسم الساعة والتاريخ -->
+            <div onclick="handleFloatingClockClick()" class="flex items-center gap-2 cursor-pointer" title="اضغط للعودة للأعلى">
+                <span class="w-8 h-8 rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-300 flex items-center justify-center text-sm shrink-0">
+                    <i class="fa-regular fa-clock"></i>
+                </span>
+                <div class="text-right leading-tight">
+                    <div id="floatingClockTime" class="text-[11.5px] font-black text-amber-300 font-mono" dir="ltr">00:00:00</div>
+                    <div id="floatingClockDate" class="text-[10px] font-bold text-sky-200 mt-0.5">--</div>
+                    <div class="text-[9.5px] font-black text-amber-200 mt-0.5 flex items-center gap-1">
+                        <span>🎓 د / سامي محمد العمر</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- فاصل رأسي -->
+            <div class="h-10 w-px bg-blue-400/25 shrink-0"></div>
+
+            <!-- قسم عداد زمن الحصة المدمج -->
+            <div class="flex items-center gap-1.5">
+                <button type="button" id="lessonTimerToggleBtn" onclick="toggleLessonTimer()" class="w-7 h-7 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center text-xs shadow transition shrink-0" title="تشغيل / إيقاف زمن الحصة">
+                    <i id="lessonTimerPlayIcon" class="fa-solid fa-play"></i>
+                </button>
+
+                <div onclick="toggleLessonTimerSettings()" class="text-right leading-none cursor-pointer min-w-[56px]" title="اضغط لضبط دقائق الحصة أو وقت نهايتها">
+                    <div class="flex items-center gap-1">
+                        <span id="lessonTimerPulseDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                        <span id="lessonTimerStatusText" class="text-[9px] font-black text-slate-300">زمن الحصة</span>
+                    </div>
+                    <div id="lessonTimerDisplay" class="text-xs font-black text-amber-300 font-mono tracking-wider mt-1" dir="ltr">45:00</div>
+                </div>
+
+                <button type="button" onclick="toggleLessonTimerSettings()" class="w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 text-sky-200 flex items-center justify-center text-[10px] transition shrink-0" title="ضبط الدقائق والصوت">
+                    <i class="fa-solid fa-sliders"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- لوحة ضبط دقائق الحصة والصوت المدمجة -->
+        <div id="lessonTimerSettingsPanel" class="hidden mt-2.5 pt-2.5 border-t border-blue-800/80 space-y-2">
+            <div class="flex items-center justify-between gap-2 bg-blue-950/70 border border-blue-700/60 rounded-lg px-2 py-1">
+                <label class="text-[10px] font-black text-amber-300 shrink-0">نهاية الحصة عند:</label>
+                <input type="time" id="lessonTimerTargetTimeInput" value="08:40" onchange="setLessonTimerTargetClock(this.value)" class="bg-slate-900 border border-amber-400/50 rounded-md px-1.5 py-0.5 text-[11px] font-black text-amber-300 font-mono focus:outline-none focus:border-amber-300" title="اختر وقت نهاية الحصة مثل 08:40">
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+                <label class="text-[10px] font-black text-sky-200 shrink-0">مدة الحصة (بالدقائق):</label>
+                <input type="number" id="lessonTimerMinutesInput" min="1" max="180" value="45" onchange="setLessonTimerDuration(this.value)" class="w-16 bg-slate-900/90 border border-blue-500/60 rounded-lg px-2 py-0.5 text-xs font-black text-amber-300 text-center focus:outline-none focus:border-amber-300">
+            </div>
+
+            <div class="grid grid-cols-4 gap-1">
+                <button type="button" onclick="setLessonTimerDuration(5)" class="bg-blue-900/80 hover:bg-amber-400 hover:text-slate-950 text-[10px] font-black py-1 rounded-md transition">5د</button>
+                <button type="button" onclick="setLessonTimerDuration(15)" class="bg-blue-900/80 hover:bg-amber-400 hover:text-slate-950 text-[10px] font-black py-1 rounded-md transition">15د</button>
+                <button type="button" onclick="setLessonTimerDuration(40)" class="bg-blue-900/80 hover:bg-amber-400 hover:text-slate-950 text-[10px] font-black py-1 rounded-md transition">40د</button>
+                <button type="button" onclick="setLessonTimerDuration(45)" class="bg-blue-900/80 hover:bg-amber-400 hover:text-slate-950 text-[10px] font-black py-1 rounded-md transition">45د</button>
+            </div>
+
+            <div class="flex items-center justify-between gap-1.5 pt-0.5">
+                <button type="button" id="lessonTimerSoundToggleBtn" onclick="toggleLessonTimerSound()" class="flex-1 bg-blue-900/90 hover:bg-blue-800 border border-blue-600/70 text-[10px] font-black py-1 px-2 rounded-lg flex items-center justify-center gap-1.5 text-amber-300 transition" title="تفعيل أو كتم صوت نهاية الدقيقة">
+                    <i id="lessonTimerSoundIcon" class="fa-solid fa-volume-high"></i>
+                    <span id="lessonTimerSoundLabel">الصوت مفعل</span>
+                </button>
+                <button type="button" onclick="resetLessonTimer()" class="bg-rose-600/30 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-500/50 text-[10px] font-black py-1 px-2.5 rounded-lg transition" title="إعادة ضبط العداد">
+                    <i class="fa-solid fa-rotate-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- نافذة التحكم في أوقات دخول الطلاب والإيقاف -->
     <div id="accessControlModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 no-print">
         <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh] font-black">
@@ -287,7 +398,6 @@
                 <button onclick="closeModal('accessControlModal')" class="text-slate-400 hover:text-white"><i class="fas fa-times text-lg"></i></button>
             </div>
             <div class="p-6 space-y-5 overflow-y-auto flex-1 bg-slate-50 text-xs">
-                <!-- إيقاف / تشغيل عام -->
                 <div class="bg-white p-4 rounded-2xl border border-slate-200 flex items-center justify-between gap-4">
                     <div>
                         <div class="text-sm font-black text-slate-900">حالة بوابة وتقارير الطلاب العامة</div>
@@ -299,7 +409,6 @@
                     </label>
                 </div>
 
-                <!-- تحديد وقت محدد للدخول -->
                 <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
                     <div class="flex items-center justify-between">
                         <div>
@@ -327,20 +436,17 @@
                     </div>
                 </div>
 
-                <!-- إيقاف فصول محددة -->
                 <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
                     <div class="text-sm font-black text-slate-900">إيقاف دخول فصول محددة</div>
                     <div id="blockedClassesContainer" class="flex flex-wrap gap-2"></div>
                 </div>
 
-                <!-- إيقاف طلاب محددين -->
                 <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
                     <div class="text-sm font-black text-slate-900">إيقاف أو السماح لطلاب محددين</div>
                     <input type="text" id="blockedStudentsFilterInput" oninput="renderBlockedStudentsList()" placeholder="ابحث باسم الطالب أو بريده لإيقافه أو فك الإيقاف..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black">
                     <div id="blockedStudentsListContainer" class="max-h-44 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-xl p-2 bg-slate-50/50"></div>
                 </div>
 
-                <!-- رسالة الإيقاف المخصصة -->
                 <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2">
                     <label class="block text-xs font-black text-slate-800">رسالة تظهر للطالب عند الإيقاف أو خارج الوقت المسموح:</label>
                     <input type="text" id="customBlockMessageInput" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-900">
@@ -435,7 +541,7 @@
     <footer id="mainFooter" class="fixed bottom-0 left-0 right-0 bg-slate-900 text-slate-300 py-3 px-4 text-center text-xs font-black border-t border-slate-800 z-30 no-print shadow-lg">
         <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
             <div class="w-full text-center">
-                إعداد المعلم د / سامي محمد العمر | <span class="text-blue-400">ثانوية الأمير عبد المجيد</span> | <span class="text-slate-400">جميع الحقوق محفوظة &copy; 2026</span>
+                إعداد المعلم د / سامي محمد العمر | <span class="text-blue-400">ثانوية الأمير عبدالمجيد بن عبدالعزيز</span> | <span class="text-slate-400">جميع الحقوق محفوظة &copy; 2026</span>
             </div>
         </div>
     </footer>
@@ -590,7 +696,7 @@
         </div>
     </div>
 
-    <div id="toast" class="fixed bottom-12 right-5 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 transform translate-y-20 opacity-0 transition-all duration-300 z-50 text-xs font-black border border-slate-700">
+    <div id="toast" class="fixed bottom-14 left-5 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 transform translate-y-20 opacity-0 transition-all duration-300 z-[70] text-xs font-black border border-slate-700">
         <i id="toastIcon" class="fas fa-check-circle text-emerald-400 text-base"></i>
         <span id="toastMessage">تمت العملية بنجاح</span>
     </div>
@@ -603,6 +709,502 @@
         let customClasses = ['1/1', '1/2', '2/1', '2/2', '3/1', '3/2'];
         let activeChartInstance = null;
         let activeMainSectionIndex = 0;
+
+        // دالة توحيد الحروف العربية للترتيب الهجائي الدقيق (أ إ آ -> ا ، ة -> هـ ، ى -> ي)
+        function normalizeArabicForSort(str) {
+            return (str || '')
+                .trim()
+                .replace(/[\u064B-\u065F\u0670]/g, '') // إزالة التشكيل
+                .replace(/[أإآٱ]/g, 'ا')
+                .replace(/ى/g, 'ي')
+                .replace(/ة/g, 'ه')
+                .replace(/\s+/g, ' ');
+        }
+
+        function compareArabicNames(nameA, nameB) {
+            const normA = normalizeArabicForSort(nameA);
+            const normB = normalizeArabicForSort(nameB);
+            return normA.localeCompare(normB, 'ar', { sensitivity: 'base' });
+        }
+
+        function sortStudentsAlphabetically(list) {
+            if (!Array.isArray(list)) return [];
+            return [...list].sort((a, b) => compareArabicNames(a.name, b.name));
+        }
+
+        // ==========================================
+        // متغيرات ومنطق الساعة المتحركة ومؤقت الحصة العائم
+        // ==========================================
+        let floatingBadgeDragged = false;
+        let floatingBadgeHasCustomPos = false;
+        let lessonTimerTotalSeconds = 45 * 60;
+        let lessonTimerRemainingSeconds = 45 * 60;
+        let lessonTimerInterval = null;
+        let isLessonTimerRunning = false;
+        let isLessonTimerSoundEnabled = true;
+        let lessonAudioCtx = null;
+        let lessonTimerTargetTimeStr = '';
+
+        function updateLiveFloatingClock() {
+            const now = new Date();
+            let hours = now.getHours();
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+            const ampm = hours >= 12 ? 'م' : 'ص';
+            hours = hours % 12;
+            hours = hours ? hours : 12;
+            const hoursStr = String(hours).padStart(2, '0');
+
+            const floatingTimeEl = document.getElementById('floatingClockTime');
+            if (floatingTimeEl) floatingTimeEl.textContent = `${hoursStr}:${minutes}:${seconds} ${ampm}`;
+
+            const daysProper = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+            const dayName = daysProper[now.getDay()] || '';
+            const dateStr = now.toLocaleDateString('en-CA');
+            const floatingDateEl = document.getElementById('floatingClockDate');
+            if (floatingDateEl) floatingDateEl.textContent = `${dayName} • ${dateStr}`;
+        }
+
+        function clampFloatingBadgeToViewport() {
+            const badge = document.getElementById('floatingClockBadge');
+            if (!badge || !floatingBadgeHasCustomPos) return;
+            const margin = 10;
+            const rect = badge.getBoundingClientRect();
+            const width = rect.width || badge.offsetWidth || 120;
+            const height = rect.height || badge.offsetHeight || 56;
+
+            let left = parseFloat(badge.style.left);
+            let top = parseFloat(badge.style.top);
+            if (Number.isNaN(left) || Number.isNaN(top)) return;
+
+            const maxLeft = Math.max(margin, window.innerWidth - width - margin);
+            const maxTop = Math.max(margin, window.innerHeight - height - margin);
+
+            left = Math.min(Math.max(margin, left), maxLeft);
+            top = Math.min(Math.max(margin, top), maxTop);
+
+            badge.style.left = `${left}px`;
+            badge.style.top = `${top}px`;
+        }
+
+        function initDraggableFloatingClock() {
+            const badge = document.getElementById('floatingClockBadge');
+            if (!badge) return;
+
+            let isPointerDown = false;
+            let startX = 0;
+            let startY = 0;
+            let origLeft = 0;
+            let origTop = 0;
+
+            badge.addEventListener('pointerdown', (e) => {
+                if (e.target.closest('button') || e.target.closest('input')) return;
+                if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+                isPointerDown = true;
+                floatingBadgeDragged = false;
+                startX = e.clientX;
+                startY = e.clientY;
+
+                const rect = badge.getBoundingClientRect();
+                origLeft = rect.left;
+                origTop = rect.top;
+
+                if (!floatingBadgeHasCustomPos) {
+                    badge.style.right = 'auto';
+                    badge.style.bottom = 'auto';
+                    badge.style.left = `${origLeft}px`;
+                    badge.style.top = `${origTop}px`;
+                    floatingBadgeHasCustomPos = true;
+                }
+
+                badge.classList.add('is-dragging');
+
+                try {
+                    badge.setPointerCapture(e.pointerId);
+                } catch (err) {}
+            });
+
+            badge.addEventListener('pointermove', (e) => {
+                if (!isPointerDown) return;
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+
+                if (Math.hypot(dx, dy) > 6) {
+                    floatingBadgeDragged = true;
+                }
+
+                if (!floatingBadgeDragged) return;
+
+                const margin = 10;
+                const width = badge.offsetWidth || 120;
+                const height = badge.offsetHeight || 56;
+                const maxLeft = Math.max(margin, window.innerWidth - width - margin);
+                const maxTop = Math.max(margin, window.innerHeight - height - margin);
+
+                const nextLeft = Math.min(Math.max(margin, origLeft + dx), maxLeft);
+                const nextTop = Math.min(Math.max(margin, origTop + dy), maxTop);
+
+                badge.style.left = `${nextLeft}px`;
+                badge.style.top = `${nextTop}px`;
+            });
+
+            const finishDrag = (e) => {
+                if (!isPointerDown) return;
+                isPointerDown = false;
+                badge.classList.remove('is-dragging');
+                try {
+                    if (badge.hasPointerCapture && badge.hasPointerCapture(e.pointerId)) {
+                        badge.releasePointerCapture(e.pointerId);
+                    }
+                } catch (err) {}
+                if (floatingBadgeDragged) {
+                    setTimeout(() => {
+                        floatingBadgeDragged = false;
+                    }, 40);
+                }
+            };
+
+            badge.addEventListener('pointerup', finishDrag);
+            badge.addEventListener('pointercancel', finishDrag);
+            window.addEventListener('resize', clampFloatingBadgeToViewport, { passive: true });
+        }
+
+        function handleFloatingClockClick() {
+            if (floatingBadgeDragged) {
+                floatingBadgeDragged = false;
+                return;
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function computeRemainingSecondsToTargetClock(timeStr) {
+            if (!timeStr || !/^\d{2}:\d{2}$/.test(timeStr)) return null;
+            const [targetH, targetM] = timeStr.split(':').map((n) => parseInt(n, 10));
+            const now = new Date();
+            const targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), targetH, targetM, 0, 0);
+
+            if (targetDate.getTime() <= now.getTime()) {
+                targetDate.setDate(targetDate.getDate() + 1);
+            }
+
+            const diffSecs = Math.max(1, Math.floor((targetDate.getTime() - now.getTime()) / 1000));
+            return diffSecs;
+        }
+
+        function setLessonTimerTargetClock(timeStr) {
+            if (!timeStr) return;
+            lessonTimerTargetTimeStr = timeStr;
+            const inputEl = document.getElementById('lessonTimerTargetTimeInput');
+            if (inputEl && inputEl.value !== timeStr) {
+                inputEl.value = timeStr;
+            }
+
+            const diffSecs = computeRemainingSecondsToTargetClock(timeStr);
+            if (diffSecs === null) return;
+
+            if (isLessonTimerRunning) {
+                clearInterval(lessonTimerInterval);
+                lessonTimerInterval = null;
+                isLessonTimerRunning = false;
+            }
+
+            lessonTimerTotalSeconds = diffSecs;
+            lessonTimerRemainingSeconds = diffSecs;
+            const container = document.getElementById('floatingClockBadge');
+            if (container) container.classList.remove('timer-minute-pulse');
+            updateLessonTimerUI();
+            showToast(`تم ضبط نهاية الحصة على الساعة ${timeStr} • اضغط تشغيل للعدّ`, 'success');
+        }
+
+        function ensureLessonAudioContext() {
+            if (!lessonAudioCtx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    lessonAudioCtx = new AudioCtx();
+                }
+            }
+            if (lessonAudioCtx && lessonAudioCtx.state === 'suspended') {
+                lessonAudioCtx.resume().catch(() => {});
+            }
+        }
+
+        function playLessonTimerTone(kind = 'minute') {
+            if (!isLessonTimerSoundEnabled) return;
+            ensureLessonAudioContext();
+            if (!lessonAudioCtx) return;
+
+            try {
+                const now = lessonAudioCtx.currentTime;
+
+                if (kind === 'finish') {
+                    const bellBursts = 4;
+                    const burstStep = 0.42;
+
+                    for (let b = 0; b < bellBursts; b++) {
+                        const startT = now + b * burstStep;
+                        const bellFreqs = [880, 1318.5, 1760, 2637];
+
+                        bellFreqs.forEach((freq, fIdx) => {
+                            const osc = lessonAudioCtx.createOscillator();
+                            const gain = lessonAudioCtx.createGain();
+
+                            osc.type = fIdx % 2 === 0 ? 'triangle' : 'sine';
+                            osc.frequency.setValueAtTime(freq, startT);
+                            osc.frequency.linearRampToValueAtTime(freq * 1.015, startT + 0.08);
+                            osc.frequency.linearRampToValueAtTime(freq * 0.99, startT + 0.18);
+
+                            const peakGain = fIdx === 0 ? 0.34 : (0.22 / (fIdx + 1));
+                            gain.gain.setValueAtTime(0.001, startT);
+                            gain.gain.exponentialRampToValueAtTime(peakGain, startT + 0.015);
+                            gain.gain.exponentialRampToValueAtTime(0.0001, startT + 0.36);
+
+                            osc.connect(gain);
+                            gain.connect(lessonAudioCtx.destination);
+
+                            osc.start(startT);
+                            osc.stop(startT + 0.38);
+                        });
+                    }
+                    return;
+                }
+
+                if (kind === 'last_minute') {
+                    const alertNotes = [
+                        { freq: 783.99, offset: 0.0, dur: 0.16, gain: 0.24 },
+                        { freq: 1046.5, offset: 0.18, dur: 0.16, gain: 0.25 },
+                        { freq: 783.99, offset: 0.38, dur: 0.16, gain: 0.24 },
+                        { freq: 1046.5, offset: 0.56, dur: 0.26, gain: 0.28 }
+                    ];
+
+                    alertNotes.forEach((n) => {
+                        const osc = lessonAudioCtx.createOscillator();
+                        const gain = lessonAudioCtx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(n.freq, now + n.offset);
+
+                        gain.gain.setValueAtTime(0.001, now + n.offset);
+                        gain.gain.exponentialRampToValueAtTime(n.gain, now + n.offset + 0.02);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + n.offset + n.dur);
+
+                        osc.connect(gain);
+                        gain.connect(lessonAudioCtx.destination);
+                        osc.start(now + n.offset);
+                        osc.stop(now + n.offset + n.dur + 0.02);
+                    });
+                    return;
+                }
+
+                const notes = [659.25, 880];
+                notes.forEach((freq, idx) => {
+                    const osc = lessonAudioCtx.createOscillator();
+                    const gain = lessonAudioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+
+                    gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+                    gain.gain.exponentialRampToValueAtTime(0.16, now + idx * 0.14 + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.28);
+
+                    osc.connect(gain);
+                    gain.connect(lessonAudioCtx.destination);
+                    osc.start(now + idx * 0.14);
+                    osc.stop(now + idx * 0.14 + 0.3);
+                });
+            } catch (err) {
+                console.warn('Timer audio warning:', err);
+            }
+        }
+
+        function triggerTimerPulseEffect(durationMs = 3000) {
+            const container = document.getElementById('floatingClockBadge');
+            if (!container) return;
+            container.classList.add('timer-minute-pulse');
+            setTimeout(() => {
+                if (container && lessonTimerRemainingSeconds > 60) {
+                    container.classList.remove('timer-minute-pulse');
+                }
+            }, durationMs);
+        }
+
+        function updateLessonTimerUI() {
+            const displayEl = document.getElementById('lessonTimerDisplay');
+            const statusTextEl = document.getElementById('lessonTimerStatusText');
+            const pulseDotEl = document.getElementById('lessonTimerPulseDot');
+            const toggleBtn = document.getElementById('lessonTimerToggleBtn');
+            const playIcon = document.getElementById('lessonTimerPlayIcon');
+            const container = document.getElementById('floatingClockBadge');
+
+            if (!displayEl) return;
+
+            const mins = Math.floor(lessonTimerRemainingSeconds / 60);
+            const secs = lessonTimerRemainingSeconds % 60;
+            displayEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+            if (isLessonTimerRunning) {
+                playIcon.className = 'fa-solid fa-pause';
+                toggleBtn.className = 'w-7 h-7 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 flex items-center justify-center text-xs shadow transition shrink-0';
+                pulseDotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 timer-active-beat';
+
+                if (lessonTimerRemainingSeconds <= 60 && lessonTimerRemainingSeconds > 0) {
+                    statusTextEl.textContent = 'الدقيقة الأخيرة!';
+                    statusTextEl.className = 'text-[9px] font-black text-rose-300';
+                    displayEl.className = 'text-xs font-black text-rose-400 font-mono tracking-wider mt-1';
+                    container.classList.add('timer-minute-pulse');
+                } else {
+                    const totalDisplayMins = Math.ceil(lessonTimerRemainingSeconds / 60);
+                    statusTextEl.textContent = lessonTimerTargetTimeStr ? `حتى ${lessonTimerTargetTimeStr}` : `باقي ${totalDisplayMins} د`;
+                    statusTextEl.className = 'text-[9px] font-black text-emerald-300';
+                    displayEl.className = 'text-xs font-black text-amber-300 font-mono tracking-wider mt-1';
+                }
+            } else {
+                playIcon.className = 'fa-solid fa-play';
+                toggleBtn.className = 'w-7 h-7 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center text-xs shadow transition shrink-0';
+                pulseDotEl.className = 'w-1.5 h-1.5 rounded-full bg-slate-400';
+
+                if (lessonTimerRemainingSeconds === 0) {
+                    statusTextEl.textContent = 'انتهت الحصة';
+                    statusTextEl.className = 'text-[9px] font-black text-rose-400';
+                    displayEl.className = 'text-xs font-black text-rose-400 font-mono tracking-wider mt-1';
+                } else {
+                    statusTextEl.textContent = lessonTimerTargetTimeStr ? `إلى ${lessonTimerTargetTimeStr}` : 'زمن الحصة';
+                    statusTextEl.className = 'text-[9px] font-black text-slate-300';
+                    displayEl.className = 'text-xs font-black text-amber-300 font-mono tracking-wider mt-1';
+                    container.classList.remove('timer-minute-pulse');
+                }
+            }
+        }
+
+        function toggleLessonTimer() {
+            ensureLessonAudioContext();
+
+            if (isLessonTimerRunning) {
+                clearInterval(lessonTimerInterval);
+                lessonTimerInterval = null;
+                isLessonTimerRunning = false;
+                updateLessonTimerUI();
+                showToast('تم إيقاف عدّاد الحصة مؤقتاً', 'success');
+                return;
+            }
+
+            if (lessonTimerTargetTimeStr) {
+                const freshDiff = computeRemainingSecondsToTargetClock(lessonTimerTargetTimeStr);
+                if (freshDiff !== null) {
+                    lessonTimerTotalSeconds = freshDiff;
+                    lessonTimerRemainingSeconds = freshDiff;
+                }
+            } else if (lessonTimerRemainingSeconds <= 0) {
+                lessonTimerRemainingSeconds = lessonTimerTotalSeconds;
+            }
+
+            isLessonTimerRunning = true;
+            updateLessonTimerUI();
+            showToast('بدأ العدّاد التنازلي لزمن الحصة ⏱️', 'success');
+
+            lessonTimerInterval = setInterval(() => {
+                if (lessonTimerRemainingSeconds > 0) {
+                    lessonTimerRemainingSeconds -= 1;
+
+                    if (lessonTimerRemainingSeconds === 0) {
+                        clearInterval(lessonTimerInterval);
+                        lessonTimerInterval = null;
+                        isLessonTimerRunning = false;
+                        updateLessonTimerUI();
+                        triggerTimerPulseEffect(6000);
+                        playLessonTimerTone('finish');
+                        showToast('🔔 انتهى زمن الحصة! دقّ جرس النهاية', 'error');
+                        return;
+                    }
+
+                    if (lessonTimerRemainingSeconds % 60 === 0) {
+                        const remMins = Math.floor(lessonTimerRemainingSeconds / 60);
+                        triggerTimerPulseEffect(3500);
+                        if (remMins === 1) {
+                            playLessonTimerTone('last_minute');
+                            showToast('🚨 تنبيه: وصلنا إلى الدقيقة الأخيرة من الحصة!', 'error');
+                        } else {
+                            playLessonTimerTone('minute');
+                            showToast(`🔔 انتهت دقيقة • متبقي ${remMins} دقيقة على نهاية الحصة`, 'success');
+                        }
+                    }
+
+                    updateLessonTimerUI();
+                }
+            }, 1000);
+        }
+
+        function setLessonTimerDuration(minutesVal) {
+            const mins = Math.max(1, Math.min(180, parseInt(minutesVal, 10) || 45));
+            lessonTimerTargetTimeStr = '';
+            const inputEl = document.getElementById('lessonTimerMinutesInput');
+            if (inputEl) inputEl.value = mins;
+
+            if (isLessonTimerRunning) {
+                clearInterval(lessonTimerInterval);
+                lessonTimerInterval = null;
+                isLessonTimerRunning = false;
+            }
+            lessonTimerTotalSeconds = mins * 60;
+            lessonTimerRemainingSeconds = lessonTimerTotalSeconds;
+            const container = document.getElementById('floatingClockBadge');
+            if (container) container.classList.remove('timer-minute-pulse');
+            updateLessonTimerUI();
+        }
+
+        function resetLessonTimer() {
+            if (isLessonTimerRunning) {
+                clearInterval(lessonTimerInterval);
+                lessonTimerInterval = null;
+                isLessonTimerRunning = false;
+            }
+            if (lessonTimerTargetTimeStr) {
+                const freshDiff = computeRemainingSecondsToTargetClock(lessonTimerTargetTimeStr);
+                if (freshDiff !== null) {
+                    lessonTimerTotalSeconds = freshDiff;
+                    lessonTimerRemainingSeconds = freshDiff;
+                }
+            } else {
+                lessonTimerRemainingSeconds = lessonTimerTotalSeconds;
+            }
+            const container = document.getElementById('floatingClockBadge');
+            if (container) container.classList.remove('timer-minute-pulse');
+            updateLessonTimerUI();
+        }
+
+        function toggleLessonTimerSettings() {
+            const panel = document.getElementById('lessonTimerSettingsPanel');
+            if (!panel) return;
+            const willOpen = panel.classList.contains('hidden');
+            panel.classList.toggle('hidden');
+            if (willOpen && !lessonTimerTargetTimeStr) {
+                const timeInput = document.getElementById('lessonTimerTargetTimeInput');
+                if (timeInput && timeInput.value && !isLessonTimerRunning) {
+                    const previewDiff = computeRemainingSecondsToTargetClock(timeInput.value);
+                    if (previewDiff !== null) {
+                        lessonTimerTargetTimeStr = timeInput.value;
+                        lessonTimerTotalSeconds = previewDiff;
+                        lessonTimerRemainingSeconds = previewDiff;
+                        updateLessonTimerUI();
+                    }
+                }
+            }
+            clampFloatingBadgeToViewport();
+        }
+
+        function toggleLessonTimerSound() {
+            isLessonTimerSoundEnabled = !isLessonTimerSoundEnabled;
+            const iconEl = document.getElementById('lessonTimerSoundIcon');
+            const labelEl = document.getElementById('lessonTimerSoundLabel');
+            if (isLessonTimerSoundEnabled) {
+                ensureLessonAudioContext();
+                playLessonTimerTone('minute');
+                if (iconEl) iconEl.className = 'fa-solid fa-volume-high';
+                if (labelEl) labelEl.textContent = 'الصوت مفعل';
+            } else {
+                if (iconEl) iconEl.className = 'fa-solid fa-volume-xmark text-rose-400';
+                if (labelEl) labelEl.textContent = 'الصوت مكتوم';
+            }
+        }
+        // ==========================================
 
         // إعدادات التحكم في أوقات دخول الطلاب والإيقاف
         let accessSettings = {
@@ -734,6 +1336,11 @@
         }
 
         window.addEventListener('DOMContentLoaded', () => {
+            updateLiveFloatingClock();
+            setInterval(updateLiveFloatingClock, 1000);
+            initDraggableFloatingClock();
+            updateLessonTimerUI();
+
             const fixedBox = document.getElementById('fixedStudentLinkBox');
             if (fixedBox) {
                 fixedBox.value = window.location.href.split('#')[0] + '#student';
@@ -762,14 +1369,14 @@
                         name: data.name || "طالب"
                     });
                 });
-                allowedStudentsCache.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ar'));
+                allowedStudentsCache.sort((a, b) => compareArabicNames(a.name, b.name));
                 filterAllowedStudents('');
             });
 
             db.collection("app_data").doc("main_state").onSnapshot(doc => {
                 if (doc.exists) {
                     const data = doc.data();
-                    if (data.students) students = data.students;
+                    if (data.students) students = sortStudentsAlphabetically(data.students);
                     if (data.classes && data.classes.length > 0) customClasses = data.classes;
                     if (data.sectionsConfig && data.sectionsConfig.length > 0) twoRowsSectionsConfig = data.sectionsConfig;
                     if (data.accessSettings) {
@@ -792,7 +1399,7 @@
                 db.collection("app_data").doc("main_state").get().then(d => {
                     if (d.exists) {
                         const data = d.data();
-                        if (data.students) students = data.students;
+                        if (data.students) students = sortStudentsAlphabetically(data.students);
                         if (data.classes && data.classes.length > 0) customClasses = data.classes;
                         if (data.sectionsConfig && data.sectionsConfig.length > 0) twoRowsSectionsConfig = data.sectionsConfig;
                         if (data.accessSettings) {
@@ -808,9 +1415,6 @@
             });
         }
 
-        /**
-         * التحقق من صلاحية دخول الطالب حالياً (إيقاف عام، فصل، طالب، أو أوقات وأيام محددة)
-         */
         function checkStudentAccess(student) {
             if (accessSettings.portalEnabled === false) {
                 return {
@@ -864,7 +1468,6 @@
                         };
                     }
                 } else {
-                    // دعم الفترات العابرة لمنتصف الليل
                     if (currentHHMM < startT && currentHHMM > endT) {
                         return {
                             allowed: false,
@@ -971,7 +1574,7 @@
             const container = document.getElementById('blockedStudentsListContainer');
             const filterTerm = (document.getElementById('blockedStudentsFilterInput')?.value || '').trim().toLowerCase();
 
-            const list = students.filter(st => {
+            const list = sortStudentsAlphabetically(students).filter(st => {
                 if (!filterTerm) return true;
                 return (st.name && st.name.toLowerCase().includes(filterTerm)) ||
                        (st.email && st.email.toLowerCase().includes(filterTerm)) ||
@@ -1066,7 +1669,7 @@
                     db.collection("app_data").doc("main_state").get().then(doc => {
                         if (doc.exists) {
                             const d = doc.data();
-                            if (d.students) students = d.students;
+                            if (d.students) students = sortStudentsAlphabetically(d.students);
                             if (d.accessSettings) accessSettings = Object.assign({}, accessSettings, d.accessSettings);
                             let foundStd = students.find(s => s.email && s.email.toLowerCase().trim() === targetEmail);
                             if (foundStd) {
@@ -1102,7 +1705,7 @@
                 if (students.length === 0 && db) {
                     db.collection("app_data").doc("main_state").get().then(doc => {
                         if (doc.exists && doc.data().students) {
-                            students = doc.data().students;
+                            students = sortStudentsAlphabetically(doc.data().students);
                             renderDirectClassReport(targetClass);
                         }
                     }).catch(err => {
@@ -1118,7 +1721,7 @@
                 if (students.length === 0 && db) {
                     db.collection("app_data").doc("main_state").get().then(doc => {
                         if (doc.exists && doc.data().students) {
-                            students = doc.data().students;
+                            students = sortStudentsAlphabetically(doc.data().students);
                             renderDirectChartReport(targetClass);
                         }
                     }).catch(err => {
@@ -1146,22 +1749,12 @@
             renderTable();
         }
 
-        /**
-         * حساب الدرجة العظمى للفرع بناءً على إعدادات محاولاته
-         */
         function getColumnMaxScore(slots) {
             if (!slots || slots.length === 0) return 10;
             const firstMax = parseFloat(slots[0].max);
             return !isNaN(firstMax) && firstMax > 0 ? firstMax : 10;
         }
 
-        /**
-         * حساب المتوسط الحسابي للدرجات المدخلة فعلياً في الفرع:
-         * - إذا أدخل المعلم 3 درجات: المجموع ÷ 3
-         * - إذا أدخل المعلم درجتين: المجموع ÷ 2
-         * - إذا أدخل المعلم درجة واحدة: المجموع ÷ 1
-         * - إذا لم يدخل أي درجة: 0
-         */
         function getAverageSlotScore(student, slots) {
             let sum = 0;
             let count = 0;
@@ -1176,7 +1769,6 @@
                 }
             });
             if (count === 0) return 0;
-            // تقريب لأقرب منزلتين عشريتين لتجنب الكسور العشرية الطويلة (مثل 8.333333333)
             return Math.round((sum / count) * 100) / 100;
         }
 
@@ -1244,7 +1836,7 @@
 
             let reportHTML = `
                 <div class="text-center border-b pb-4 mb-4 font-black">
-                    <span class="text-xs font-black text-blue-900 bg-blue-50 px-3 py-1 rounded-full">ثانوية الأمير عبد المجيد</span>
+                    <span class="text-xs font-black text-blue-900 bg-blue-50 px-3 py-1 rounded-full">ثانوية الأمير عبدالمجيد بن عبدالعزيز</span>
                     <h2 class="text-xl font-black text-slate-900 mt-2">تقرير درجات الطالب: ${std.name}</h2>
                     <p class="text-xs font-black text-slate-500">البريد: ${std.email} | الفصل: ${std.className || '1/1'}</p>
                 </div>
@@ -1314,11 +1906,11 @@
 
             document.getElementById('classReportBadge').innerText = `الفصل: ${className}`;
             
-            const classStudents = students.filter(s => (s.className || '1/1') === className);
+            const classStudents = sortStudentsAlphabetically(students.filter(s => (s.className || '1/1') === className));
 
             let html = `
                 <div class="text-center border-b pb-4 mb-4 font-black">
-                    <span class="text-xs font-black text-blue-900 bg-blue-50 px-3 py-1 rounded-full">ثانوية الأمير عبد المجيد</span>
+                    <span class="text-xs font-black text-blue-900 bg-blue-50 px-3 py-1 rounded-full">ثانوية الأمير عبدالمجيد بن عبدالعزيز</span>
                     <h2 class="text-xl font-black text-slate-900 mt-2">تقرير درجات التقييم الشامل (متوسط المحاولات لكل فرع) - الفصل (${className})</h2>
                     <p class="text-xs font-black text-slate-500">المعلم: د / سامي محمد العمر 🎓</p>
                 </div>
@@ -1434,7 +2026,7 @@
             document.getElementById('globalBackToPlatformBtn').classList.remove('hidden');
             document.getElementById('chartReportBadge').innerText = `الفصل: ${className}`;
 
-            const classStudents = students.filter(s => (s.className || '1/1') === className);
+            const classStudents = sortStudentsAlphabetically(students.filter(s => (s.className || '1/1') === className));
 
             let levels = { excellent: [], veryGood: [], good: [], pass: [], fail: [] };
 
@@ -1453,7 +2045,7 @@
 
             let html = `
                 <div class="text-center border-b pb-4 font-black">
-                    <span class="text-xs font-black text-purple-900 bg-purple-50 px-3 py-1 rounded-full">ثانوية الأمير عبد المجيد</span>
+                    <span class="text-xs font-black text-purple-900 bg-purple-50 px-3 py-1 rounded-full">ثانوية الأمير عبدالمجيد بن عبدالعزيز</span>
                     <h2 class="text-xl font-black text-slate-900 mt-2">التقرير التحليلي البياني والمستويات للفصل (${className})</h2>
                     <p class="text-xs font-black text-slate-500">إعداد وتصنيف المعلم: د / سامي محمد العمر 🎓</p>
                 </div>
@@ -1938,11 +2530,11 @@
             document.getElementById('activeSectionTitleText').innerHTML = `<i class="fas ${currentSec.icon || 'fa-folder'} text-amber-300"></i> القسم النشط: ${currentSec.title}`;
             document.getElementById('activeSectionBadgeText').innerText = `متوسط المحاولات المدخلة حسب الدرجة العظمى لكل فرع`;
 
-            const filteredStudents = students.filter(st => {
+            const filteredStudents = sortStudentsAlphabetically(students.filter(st => {
                 const matchSearch = !searchVal || st.name.toLowerCase().includes(searchVal) || st.email.toLowerCase().includes(searchVal);
                 const matchClass = (classVal === 'all') || (st.className === classVal);
                 return matchSearch && matchClass;
-            });
+            }));
 
             if (filteredStudents.length === 0) {
                 container.innerHTML = '';
@@ -1998,7 +2590,6 @@
                     let avgScore = getAverageSlotScore(st, col.slots);
                     let colMax = getColumnMaxScore(col.slots);
                     
-                    // حساب عدد المحاولات المدخلة فعلياً لعرض مؤشر واضح للمعلم (مثلاً: ÷ 2 أو ÷ 3)
                     let enteredCount = 0;
                     col.slots.forEach(s => {
                         let v = st.scores ? st.scores[s.id] : undefined;
@@ -2046,7 +2637,6 @@
             if (!std) return;
             if (!std.scores) std.scores = {};
 
-            // إذا مسح المعلم القيمة (ترك الحقل فارغاً)، نحذفها من الكائن حتى لا تُحسب ضمن عدد المدخلات في القسمة
             if (trimmedVal === '') {
                 delete std.scores[slotId];
                 renderTable();
@@ -2181,6 +2771,7 @@
                 showToast("تمت إضافة الطالب الجديد بنجاح!", "success");
             }
 
+            students = sortStudentsAlphabetically(students);
             renderTable();
             closeModal('addStudentModal');
             await saveAllToCloud();
@@ -2239,7 +2830,6 @@
 
         function openBulkImportModal() {
             document.getElementById('bulkInputText').value = '';
-            document.getElementById('bulkImportModal').classList.add('hidden');
             document.getElementById('bulkImportModal').classList.remove('hidden');
         }
 
@@ -2275,6 +2865,7 @@
                     }
                 }
             }
+            students = sortStudentsAlphabetically(students);
             renderTable();
             closeModal('bulkImportModal');
             await saveAllToCloud();
@@ -2312,7 +2903,7 @@
                     const doc = await db.collection("app_data").doc("main_state").get();
                     if (doc.exists) {
                         const d = doc.data();
-                        if (d.students) students = d.students;
+                        if (d.students) students = sortStudentsAlphabetically(d.students);
                         if (d.accessSettings) accessSettings = Object.assign({}, accessSettings, d.accessSettings);
                     }
                 } catch(e) {}
@@ -2355,7 +2946,7 @@
 
         function shareStudentPortalWhatsApp() {
             const portalUrl = window.location.href.split('#')[0] + '#student';
-            const msg = `السلام عليكم ورحمة الله وبركاته،\nبوابة استعلام درجات الطلاب - مادة القرآن الكريم والتربية الإسلامية\nثانوية الأمير عبد المجيد | معلم المادة: د / سامي محمد العمر\n\nيمكنك الاستعلام عن درجاتك وتقريرك التفصيلي عبر الرابط التالي:\n${portalUrl}`;
+            const msg = `السلام عليكم ورحمة الله وبركاته،\nبوابة استعلام درجات الطلاب - مادة القرآن الكريم وتفسيره\nثانوية الأمير عبدالمجيد بن عبدالعزيز | معلم المادة: د / سامي محمد العمر\n\nيمكنك الاستعلام عن درجاتك وتقريرك التفصيلي عبر الرابط التالي:\n${portalUrl}`;
             window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
         }
 
@@ -2365,7 +2956,7 @@
             const pct = Math.round((totals.grandTotal / 100) * 100) || 0;
             const baseUrl = window.location.href.split('#')[0];
             const reportUrl = `${baseUrl}#report=${currentReportStudent.email.trim()}`;
-            let msg = `السلام عليكم ورحمة الله وبركاته،\nتقرير درجات الطالب: *${currentReportStudent.name}*\nمادة القرآن الكريم والتربية الإسلامية - ثانوية الأمير عبد المجيد\nمعلم المادة: د / سامي محمد العمر\n----------------------------\nالمجموع النهائي: *${totals.grandTotal}* من 100 (النسبة: ${pct}%)\n\nيمكنك الاطلاع على تقريرك التفصيلي عبر الرابط:\n${reportUrl}\n\nنتمنى لك التوفيق 🌟`;
+            let msg = `السلام عليكم ورحمة الله وبركاته،\nتقرير درجات الطالب: *${currentReportStudent.name}*\nمادة القرآن الكريم وتفسيره - ثانوية الأمير عبدالمجيد بن عبدالعزيز\nمعلم المادة: د / سامي محمد العمر\n----------------------------\nالمجموع النهائي: *${totals.grandTotal}* من 100 (النسبة: ${pct}%)\n\nيمكنك الاطلاع على تقريرك التفصيلي عبر الرابط:\n${reportUrl}\n\nنتمنى لك التوفيق 🌟`;
             window.open(`https://wa.me/${currentReportStudent.phone || ''}?text=` + encodeURIComponent(msg), '_blank');
         }
 
@@ -2379,6 +2970,7 @@
 
         async function saveAllToCloud() {
             if (!db) return;
+            students = sortStudentsAlphabetically(students);
             try {
                 await db.collection("app_data").doc("main_state").set({
                     students: students,
@@ -2442,7 +3034,7 @@
             const className = document.getElementById('copyNamesClassSelect').value;
             closeModal('classNamesModal');
 
-            const classStudents = students.filter(s => (s.className || '1/1') === className);
+            const classStudents = sortStudentsAlphabetically(students.filter(s => (s.className || '1/1') === className));
             if (classStudents.length === 0) {
                 showToast(`لا توجد سجلات طلاب مسجلة لفصل (${className}) حالياً.`, "error");
                 return;
@@ -2474,7 +3066,7 @@
             const className = document.getElementById('copyLinksClassSelect').value;
             closeModal('classLinksModal');
 
-            const classStudents = students.filter(s => (s.className || '1/1') === className);
+            const classStudents = sortStudentsAlphabetically(students.filter(s => (s.className || '1/1') === className));
             if (classStudents.length === 0) {
                 showToast(`لا توجد سجلات طلاب مسجلة لفصل (${className}) حالياً.`, "error");
                 return;
