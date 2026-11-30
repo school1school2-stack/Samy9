@@ -47,8 +47,6 @@
                     if (hash === '#student') {
                         const studentView = document.getElementById('studentView');
                         if (studentView) studentView.classList.remove('hidden');
-                        const copyPortalBtn = document.getElementById('copyPortalLinkContainer');
-                        if (copyPortalBtn) copyPortalBtn.classList.add('hidden');
                     }
                 });
             }
@@ -145,6 +143,9 @@
                             <button onclick="openManageSectionsModal()" class="w-full text-right px-4 py-2 text-xs font-black text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 flex items-center gap-2">
                                 <i class="fas fa-folder-tree text-indigo-600"></i> إدارة الأقسام والدرجات
                             </button>
+                            <button onclick="openAccessControlModal()" class="w-full text-right px-4 py-2 text-xs font-black text-slate-700 hover:bg-rose-50 hover:text-rose-700 flex items-center gap-2 border-t border-slate-100">
+                                <i class="fas fa-clock text-rose-600"></i> أوقات دخول وإيقاف الطلاب
+                            </button>
                         </div>
                     </div>
 
@@ -210,6 +211,13 @@
             <div id="sectionTabsContainer" class="flex flex-wrap items-center gap-2 mt-5 pt-4 border-t border-slate-100"></div>
         </div>
 
+        <div id="accessStatusBanner" class="bg-white rounded-2xl px-4 py-3 shadow-custom mb-6 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs font-black no-print">
+            <div id="accessStatusSummary" class="flex items-center gap-2 text-slate-700"></div>
+            <button onclick="openAccessControlModal()" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 rounded-xl text-xs font-black transition">
+                <i class="fas fa-sliders-h ml-1"></i> ضبط أوقات الدخول والإيقاف
+            </button>
+        </div>
+
         <div class="space-y-6">
             <div id="activeSectionHeaderInfo" class="bg-slate-900 text-white px-5 py-3.5 rounded-2xl flex items-center justify-between text-xs font-black shadow-md">
                 <span id="activeSectionTitleText" class="flex items-center gap-2"><i class="fas fa-layer-group text-amber-400"></i> القسم النشط</span>
@@ -253,15 +261,94 @@
             </div>
 
             <div id="copyPortalLinkContainer" class="pt-4 border-t border-slate-100 text-center">
-                <div class="bg-teal-50 border border-teal-200 p-3.5 rounded-xl space-y-2">
+                <div class="bg-teal-50 border border-teal-200 p-3.5 rounded-xl space-y-2.5">
                     <div class="text-xs font-black text-teal-900">🔗 رابط بوابة الطلاب الثابت والمباشر:</div>
-                    <div class="flex gap-2">
+                    <div class="flex flex-col sm:flex-row gap-2">
                         <input type="text" id="fixedStudentLinkBox" readonly class="flex-1 px-3 py-2 bg-white border border-teal-300 rounded-lg text-xs font-mono text-left dir-ltr font-black text-teal-800 select-all">
-                        <button onclick="copyStudentPortalLink()" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-black flex items-center gap-1 shadow-sm">
-                            <i class="fas fa-copy"></i> نسخ الرابط
-                        </button>
+                        <div class="flex gap-2 justify-center">
+                            <button onclick="copyStudentPortalLink()" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-black flex items-center gap-1.5 shadow-sm">
+                                <i class="fas fa-copy"></i> نسخ الرابط
+                            </button>
+                            <button onclick="shareStudentPortalWhatsApp()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-black flex items-center gap-1.5 shadow-sm">
+                                <i class="fab fa-whatsapp text-sm"></i> واتساب
+                            </button>
+                        </div>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة التحكم في أوقات دخول الطلاب والإيقاف -->
+    <div id="accessControlModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh] font-black">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-black text-sm flex items-center gap-2"><i class="fas fa-user-lock text-amber-400"></i> التحكم بأوقات دخول الطلاب والإيقاف الفوري</h3>
+                <button onclick="closeModal('accessControlModal')" class="text-slate-400 hover:text-white"><i class="fas fa-times text-lg"></i></button>
+            </div>
+            <div class="p-6 space-y-5 overflow-y-auto flex-1 bg-slate-50 text-xs">
+                <!-- إيقاف / تشغيل عام -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 flex items-center justify-between gap-4">
+                    <div>
+                        <div class="text-sm font-black text-slate-900">حالة بوابة وتقارير الطلاب العامة</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">يمكنك إيقاف دخول جميع الطلاب فوراً متى ما أحببت أو إعادة فتحها</div>
+                    </div>
+                    <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" id="portalEnabledCheckbox" class="w-5 h-5 accent-emerald-600 rounded">
+                        <span id="portalEnabledLabel" class="text-xs font-black text-emerald-700">مفتوح</span>
+                    </label>
+                </div>
+
+                <!-- تحديد وقت محدد للدخول -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="text-sm font-black text-slate-900">تقييد الدخول بأوقات معينة من اليوم</div>
+                            <div class="text-[11px] text-slate-500">إذا تم تفعيلها، لن يتمكن الطلاب من الدخول إلا خلال الفترة الزمنية المحددة</div>
+                        </div>
+                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                            <input type="checkbox" id="timeWindowEnabledCheckbox" class="w-5 h-5 accent-blue-700 rounded">
+                            <span class="text-xs font-black text-blue-800">تفعيل الفترة الزمنية</span>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                        <div>
+                            <label class="block text-[11px] text-slate-600 mb-1">من الساعة (بداية الدخول):</label>
+                            <input type="time" id="startTimeInput" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-900">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-600 mb-1">إلى الساعة (نهاية الدخول):</label>
+                            <input type="time" id="endTimeInput" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-900">
+                        </div>
+                    </div>
+                    <div class="pt-2">
+                        <div class="text-[11px] text-slate-600 mb-1.5">أيام الأسبوع المسموحة (اترك الكل محدداً لكل الأيام):</div>
+                        <div id="allowedDaysContainer" class="flex flex-wrap gap-2"></div>
+                    </div>
+                </div>
+
+                <!-- إيقاف فصول محددة -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                    <div class="text-sm font-black text-slate-900">إيقاف دخول فصول محددة</div>
+                    <div id="blockedClassesContainer" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <!-- إيقاف طلاب محددين -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                    <div class="text-sm font-black text-slate-900">إيقاف أو السماح لطلاب محددين</div>
+                    <input type="text" id="blockedStudentsFilterInput" oninput="renderBlockedStudentsList()" placeholder="ابحث باسم الطالب أو بريده لإيقافه أو فك الإيقاف..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black">
+                    <div id="blockedStudentsListContainer" class="max-h-44 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-xl p-2 bg-slate-50/50"></div>
+                </div>
+
+                <!-- رسالة الإيقاف المخصصة -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2">
+                    <label class="block text-xs font-black text-slate-800">رسالة تظهر للطالب عند الإيقاف أو خارج الوقت المسموح:</label>
+                    <input type="text" id="customBlockMessageInput" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-900">
+                </div>
+            </div>
+            <div class="bg-white px-6 py-4 border-t flex justify-end gap-2">
+                <button onclick="closeModal('accessControlModal')" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-xs font-black">إلغاء</button>
+                <button onclick="saveAccessControlSettings()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-sm">حفظ وتطبيق الإعدادات</button>
             </div>
         </div>
     </div>
@@ -517,6 +604,29 @@
         let activeChartInstance = null;
         let activeMainSectionIndex = 0;
 
+        // إعدادات التحكم في أوقات دخول الطلاب والإيقاف
+        let accessSettings = {
+            portalEnabled: true,
+            timeWindowEnabled: false,
+            startTime: '07:30',
+            endTime: '14:00',
+            allowedDays: [0, 1, 2, 3, 4, 5, 6],
+            blockedClasses: [],
+            blockedEmails: [],
+            blockMessage: 'تم إيقاف دخول الطلاب حالياً بواسطة المعلم أو خارج أوقات الدخول المحددة.'
+        };
+        let draftBlockedEmails = [];
+
+        const weekDaysLabels = [
+            { val: 0, label: 'الأحد' },
+            { val: 1, label: 'الإثنين' },
+            { val: 2, label: 'الثلاثاء' },
+            { val: 3, label: 'الأربعاء' },
+            { val: 4, label: 'الخميس' },
+            { val: 5, label: 'الجمعة' },
+            { val: 6, label: 'السبت' }
+        ];
+
         const columnColors = [
             'bg-sky-50/80 text-sky-900 border-sky-200',      
             'bg-emerald-50/80 text-emerald-900 border-emerald-200', 
@@ -662,15 +772,20 @@
                     if (data.students) students = data.students;
                     if (data.classes && data.classes.length > 0) customClasses = data.classes;
                     if (data.sectionsConfig && data.sectionsConfig.length > 0) twoRowsSectionsConfig = data.sectionsConfig;
+                    if (data.accessSettings) {
+                        accessSettings = Object.assign({}, accessSettings, data.accessSettings);
+                    }
                     
                     populateClassOptions();
                     renderSectionTabs();
+                    renderAccessStatusBanner();
                     renderTable();
                     checkUrlReportParam(); 
                 } else {
                     saveAllToCloud();
                     populateClassOptions();
                     renderSectionTabs();
+                    renderAccessStatusBanner();
                     renderTable();
                 }
             }, err => {
@@ -680,13 +795,248 @@
                         if (data.students) students = data.students;
                         if (data.classes && data.classes.length > 0) customClasses = data.classes;
                         if (data.sectionsConfig && data.sectionsConfig.length > 0) twoRowsSectionsConfig = data.sectionsConfig;
+                        if (data.accessSettings) {
+                            accessSettings = Object.assign({}, accessSettings, data.accessSettings);
+                        }
                     }
                     populateClassOptions();
                     renderSectionTabs();
+                    renderAccessStatusBanner();
                     renderTable();
                     checkUrlReportParam();
                 });
             });
+        }
+
+        /**
+         * التحقق من صلاحية دخول الطالب حالياً (إيقاف عام، فصل، طالب، أو أوقات وأيام محددة)
+         */
+        function checkStudentAccess(student) {
+            if (accessSettings.portalEnabled === false) {
+                return {
+                    allowed: false,
+                    reason: accessSettings.blockMessage || 'بوابة الطلاب متوقفة مؤقتاً بقرار من المعلم.'
+                };
+            }
+
+            if (student && student.email) {
+                const emailLower = student.email.trim().toLowerCase();
+                const blockedList = (accessSettings.blockedEmails || []).map(e => e.toLowerCase());
+                if (blockedList.includes(emailLower)) {
+                    return {
+                        allowed: false,
+                        reason: `تم إيقاف حساب الطالب (${student.name}) مؤقتاً من الدخول. يرجى مراجعة المعلم.`
+                    };
+                }
+            }
+
+            if (student && student.className) {
+                const blockedClasses = accessSettings.blockedClasses || [];
+                if (blockedClasses.includes(student.className)) {
+                    return {
+                        allowed: false,
+                        reason: `تم إيقاف دخول طلاب الفصل (${student.className}) حالياً.`
+                    };
+                }
+            }
+
+            if (accessSettings.timeWindowEnabled) {
+                const now = new Date();
+                const currentDay = now.getDay();
+                const allowedDays = accessSettings.allowedDays || [0, 1, 2, 3, 4, 5, 6];
+                if (!allowedDays.includes(currentDay)) {
+                    return {
+                        allowed: false,
+                        reason: `الدخول غير متاح اليوم (${weekDaysLabels.find(d => d.val === currentDay)?.label || ''}). ${accessSettings.blockMessage || ''}`
+                    };
+                }
+
+                const pad = n => String(n).padStart(2, '0');
+                const currentHHMM = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+                const startT = accessSettings.startTime || '00:00';
+                const endT = accessSettings.endTime || '23:59';
+
+                if (startT <= endT) {
+                    if (currentHHMM < startT || currentHHMM > endT) {
+                        return {
+                            allowed: false,
+                            reason: `الدخول مسموح فقط من الساعة (${startT}) إلى الساعة (${endT}). الوقت الحالي (${currentHHMM}) خارج الفترة المحددة.`
+                        };
+                    }
+                } else {
+                    // دعم الفترات العابرة لمنتصف الليل
+                    if (currentHHMM < startT && currentHHMM > endT) {
+                        return {
+                            allowed: false,
+                            reason: `الدخول مسموح فقط من الساعة (${startT}) إلى الساعة (${endT}). الوقت الحالي (${currentHHMM}) خارج الفترة المحددة.`
+                        };
+                    }
+                }
+            }
+
+            return { allowed: true, reason: '' };
+        }
+
+        function renderAccessBlockedCard(reason) {
+            return `
+                <div class="p-6 bg-rose-50 border border-rose-200 rounded-2xl text-center space-y-2 font-black">
+                    <div class="w-12 h-12 bg-rose-100 text-rose-700 rounded-2xl mx-auto flex items-center justify-center text-xl">
+                        <i class="fas fa-lock"></i>
+                    </div>
+                    <div class="text-sm text-rose-900">تعذر الدخول أو عرض التقرير حالياً</div>
+                    <p class="text-xs text-rose-700 leading-relaxed">${reason}</p>
+                </div>
+            `;
+        }
+
+        function renderAccessStatusBanner() {
+            const summaryEl = document.getElementById('accessStatusSummary');
+            if (!summaryEl) return;
+
+            let parts = [];
+            if (accessSettings.portalEnabled === false) {
+                parts.push(`<span class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 border border-rose-200"><i class="fas fa-ban ml-1"></i> دخول الطلاب موقوف بالكامل</span>`);
+            } else {
+                parts.push(`<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-200"><i class="fas fa-check-circle ml-1"></i> دخول الطلاب مفتوح</span>`);
+            }
+
+            if (accessSettings.timeWindowEnabled) {
+                parts.push(`<span class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-900 border border-blue-200"><i class="fas fa-clock ml-1"></i> وقت الدخول: ${accessSettings.startTime} - ${accessSettings.endTime}</span>`);
+            } else {
+                parts.push(`<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200"><i class="fas fa-clock ml-1"></i> بدون تقييد زمني</span>`);
+            }
+
+            if ((accessSettings.blockedClasses || []).length > 0) {
+                parts.push(`<span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-200">فصول موقوفة: ${accessSettings.blockedClasses.join('، ')}</span>`);
+            }
+
+            if ((accessSettings.blockedEmails || []).length > 0) {
+                parts.push(`<span class="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-900 border border-purple-200">طلاب موقوفون: ${accessSettings.blockedEmails.length}</span>`);
+            }
+
+            summaryEl.innerHTML = parts.join('');
+        }
+
+        function openAccessControlModal() {
+            const enabledCb = document.getElementById('portalEnabledCheckbox');
+            const enabledLabel = document.getElementById('portalEnabledLabel');
+            enabledCb.checked = accessSettings.portalEnabled !== false;
+            const syncEnabledLabel = () => {
+                if (enabledCb.checked) {
+                    enabledLabel.textContent = 'مفتوح للطلاب';
+                    enabledLabel.className = 'text-xs font-black text-emerald-700';
+                } else {
+                    enabledLabel.textContent = 'موقوف الآن';
+                    enabledLabel.className = 'text-xs font-black text-rose-700';
+                }
+            };
+            enabledCb.onchange = syncEnabledLabel;
+            syncEnabledLabel();
+
+            document.getElementById('timeWindowEnabledCheckbox').checked = !!accessSettings.timeWindowEnabled;
+            document.getElementById('startTimeInput').value = accessSettings.startTime || '07:30';
+            document.getElementById('endTimeInput').value = accessSettings.endTime || '14:00';
+            document.getElementById('customBlockMessageInput').value = accessSettings.blockMessage || 'تم إيقاف دخول الطلاب حالياً بواسطة المعلم أو خارج أوقات الدخول المحددة.';
+
+            const activeDays = accessSettings.allowedDays || [0, 1, 2, 3, 4, 5, 6];
+            document.getElementById('allowedDaysContainer').innerHTML = weekDaysLabels.map(d => {
+                const checked = activeDays.includes(d.val) ? 'checked' : '';
+                return `
+                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer">
+                        <input type="checkbox" value="${d.val}" class="allowed-day-cb accent-blue-700" ${checked}>
+                        <span class="text-xs font-black text-slate-800">${d.label}</span>
+                    </label>
+                `;
+            }).join('');
+
+            const blockedCls = accessSettings.blockedClasses || [];
+            document.getElementById('blockedClassesContainer').innerHTML = customClasses.map(c => {
+                const checked = blockedCls.includes(c) ? 'checked' : '';
+                return `
+                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50/60 border border-rose-200 rounded-xl cursor-pointer">
+                        <input type="checkbox" value="${c}" class="blocked-class-cb accent-rose-600" ${checked}>
+                        <span class="text-xs font-black text-rose-900">إيقاف ${c}</span>
+                    </label>
+                `;
+            }).join('');
+
+            draftBlockedEmails = [...(accessSettings.blockedEmails || [])];
+            document.getElementById('blockedStudentsFilterInput').value = '';
+            renderBlockedStudentsList();
+
+            document.getElementById('accessControlModal').classList.remove('hidden');
+        }
+
+        function renderBlockedStudentsList() {
+            const container = document.getElementById('blockedStudentsListContainer');
+            const filterTerm = (document.getElementById('blockedStudentsFilterInput')?.value || '').trim().toLowerCase();
+
+            const list = students.filter(st => {
+                if (!filterTerm) return true;
+                return (st.name && st.name.toLowerCase().includes(filterTerm)) ||
+                       (st.email && st.email.toLowerCase().includes(filterTerm)) ||
+                       (st.className && st.className.toLowerCase().includes(filterTerm));
+            });
+
+            if (list.length === 0) {
+                container.innerHTML = `<div class="p-3 text-center text-slate-400 text-xs">لا يوجد طلاب مطابقون</div>`;
+                return;
+            }
+
+            const blockedLower = draftBlockedEmails.map(e => e.toLowerCase());
+            container.innerHTML = list.map(st => {
+                const emailLower = (st.email || '').trim().toLowerCase();
+                const isBlocked = blockedLower.includes(emailLower);
+                return `
+                    <div class="flex items-center justify-between py-2 px-2 gap-2">
+                        <div>
+                            <div class="text-xs font-black text-slate-900">${st.name} <span class="text-[10px] text-blue-700">(${st.className || '1/1'})</span></div>
+                            <div class="text-[10px] text-slate-500 font-mono">${st.email}</div>
+                        </div>
+                        <button type="button" onclick="toggleStudentBlockDraft('${emailLower}')" class="px-3 py-1 rounded-lg text-[11px] font-black transition ${isBlocked ? 'bg-rose-600 text-white hover:bg-rose-700' : 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'}">
+                            ${isBlocked ? 'موقوف (إلغاء الإيقاف)' : 'مسموح (إيقاف)'}
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function toggleStudentBlockDraft(emailLower) {
+            if (!emailLower) return;
+            const idx = draftBlockedEmails.findIndex(e => e.toLowerCase() === emailLower);
+            if (idx >= 0) {
+                draftBlockedEmails.splice(idx, 1);
+            } else {
+                draftBlockedEmails.push(emailLower);
+            }
+            renderBlockedStudentsList();
+        }
+
+        async function saveAccessControlSettings() {
+            const portalEnabled = document.getElementById('portalEnabledCheckbox').checked;
+            const timeWindowEnabled = document.getElementById('timeWindowEnabledCheckbox').checked;
+            const startTime = document.getElementById('startTimeInput').value || '07:30';
+            const endTime = document.getElementById('endTimeInput').value || '14:00';
+            const blockMessage = document.getElementById('customBlockMessageInput').value.trim() || 'تم إيقاف دخول الطلاب حالياً بواسطة المعلم.';
+
+            const allowedDays = Array.from(document.querySelectorAll('.allowed-day-cb:checked')).map(cb => parseInt(cb.value, 10));
+            const blockedClasses = Array.from(document.querySelectorAll('.blocked-class-cb:checked')).map(cb => cb.value);
+
+            accessSettings = {
+                portalEnabled,
+                timeWindowEnabled,
+                startTime,
+                endTime,
+                allowedDays: allowedDays.length > 0 ? allowedDays : [0, 1, 2, 3, 4, 5, 6],
+                blockedClasses,
+                blockedEmails: [...draftBlockedEmails],
+                blockMessage
+            };
+
+            closeModal('accessControlModal');
+            renderAccessStatusBanner();
+            await saveAllToCloud();
+            showToast("تم حفظ إعدادات أوقات دخول وإيقاف الطلاب بنجاح!", "success");
         }
 
         let hasOpenedReportFromUrl = false;
@@ -699,13 +1049,39 @@
 
                 let std = students.find(s => s.email && s.email.toLowerCase().trim() === targetEmail);
                 if (std) {
+                    const access = checkStudentAccess(std);
+                    if (!access.allowed) {
+                        const elementsToHide = ['mainNavbar', 'mainHeaderBanner', 'teacherView', 'studentView', 'mainFooter', 'directClassReportView', 'directChartReportView'];
+                        elementsToHide.forEach(id => {
+                            const el = document.getElementById(id);
+                            if (el) el.classList.add('hidden');
+                        });
+                        document.getElementById('globalBackToPlatformBtn').classList.remove('hidden');
+                        document.getElementById('directReportPrintArea').innerHTML = renderAccessBlockedCard(access.reason);
+                        document.getElementById('directStudentReportView').classList.remove('hidden');
+                        return;
+                    }
                     renderDirectStudentReport(std);
                 } else if (db) {
                     db.collection("app_data").doc("main_state").get().then(doc => {
-                        if (doc.exists && doc.data().students) {
-                            students = doc.data().students;
+                        if (doc.exists) {
+                            const d = doc.data();
+                            if (d.students) students = d.students;
+                            if (d.accessSettings) accessSettings = Object.assign({}, accessSettings, d.accessSettings);
                             let foundStd = students.find(s => s.email && s.email.toLowerCase().trim() === targetEmail);
                             if (foundStd) {
+                                const access = checkStudentAccess(foundStd);
+                                if (!access.allowed) {
+                                    const elementsToHide = ['mainNavbar', 'mainHeaderBanner', 'teacherView', 'studentView', 'mainFooter', 'directClassReportView', 'directChartReportView'];
+                                    elementsToHide.forEach(id => {
+                                        const el = document.getElementById(id);
+                                        if (el) el.classList.add('hidden');
+                                    });
+                                    document.getElementById('globalBackToPlatformBtn').classList.remove('hidden');
+                                    document.getElementById('directReportPrintArea').innerHTML = renderAccessBlockedCard(access.reason);
+                                    document.getElementById('directStudentReportView').classList.remove('hidden');
+                                    return;
+                                }
                                 renderDirectStudentReport(foundStd);
                             } else {
                                 document.getElementById('directReportPrintArea').innerHTML = `
@@ -1934,8 +2310,10 @@
             if (db) {
                 try {
                     const doc = await db.collection("app_data").doc("main_state").get();
-                    if (doc.exists && doc.data().students) {
-                        students = doc.data().students;
+                    if (doc.exists) {
+                        const d = doc.data();
+                        if (d.students) students = d.students;
+                        if (d.accessSettings) accessSettings = Object.assign({}, accessSettings, d.accessSettings);
                     }
                 } catch(e) {}
             }
@@ -1943,6 +2321,11 @@
             let std = students.find(s => s.email.toLowerCase() === query || s.name.toLowerCase().includes(query));
             
             if (!std) {
+                const generalAccess = checkStudentAccess(null);
+                if (!generalAccess.allowed) {
+                    resultDiv.innerHTML = renderAccessBlockedCard(generalAccess.reason);
+                    return;
+                }
                 resultDiv.innerHTML = `
                     <div class="p-5 bg-amber-50 border border-amber-200 rounded-xl space-y-2 text-center text-xs font-black">
                         <i class="fas fa-exclamation-triangle text-amber-600 text-lg"></i>
@@ -1952,13 +2335,28 @@
                 return;
             }
 
+            const access = checkStudentAccess(std);
+            if (!access.allowed) {
+                resultDiv.innerHTML = renderAccessBlockedCard(access.reason);
+                return;
+            }
+
             renderDirectStudentReport(std);
             resultDiv.innerHTML = document.getElementById('directReportPrintArea').innerHTML;
+            document.getElementById('directStudentReportView').classList.add('hidden');
+            document.getElementById('studentView').classList.remove('hidden');
+            document.getElementById('globalBackToPlatformBtn').classList.add('hidden');
         }
 
         function copyStudentPortalLink() {
             const portalUrl = window.location.href.split('#')[0] + '#student';
             copyToClipboardFallback(portalUrl, "تم نسخ رابط بوابة الطلاب الثابت بنجاح! 📋 يمكنك مشاركته مع الطلاب.");
+        }
+
+        function shareStudentPortalWhatsApp() {
+            const portalUrl = window.location.href.split('#')[0] + '#student';
+            const msg = `السلام عليكم ورحمة الله وبركاته،\nبوابة استعلام درجات الطلاب - مادة القرآن الكريم والتربية الإسلامية\nثانوية الأمير عبد المجيد | معلم المادة: د / سامي محمد العمر\n\nيمكنك الاستعلام عن درجاتك وتقريرك التفصيلي عبر الرابط التالي:\n${portalUrl}`;
+            window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
         }
 
         function shareReportWhatsApp() {
@@ -1986,9 +2384,10 @@
                     students: students,
                     classes: customClasses,
                     sectionsConfig: twoRowsSectionsConfig,
+                    accessSettings: accessSettings,
                     updatedAt: new Date().toLocaleString('ar-SA')
                 });
-                showToast("تم حفظ صفوف الأقسام والدرجات بالسحابة بنجاح! 💾", "success");
+                showToast("تم حفظ صفوف الأقسام والدرجات وإعدادات الدخول بالسحابة بنجاح! 💾", "success");
             } catch(e) {
                 console.error("Cloud save error:", e);
                 showToast("تعذرت المزامنة بالسحابة.", "error");
