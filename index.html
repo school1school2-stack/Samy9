@@ -90,7 +90,7 @@
                     <div class="inline-flex items-center gap-2 px-3 py-0.5 bg-amber-400/20 text-amber-300 border border-amber-400/30 rounded-full text-xs font-black mb-1">
                         <span>مادة القرآن الكريم والتربية الإسلامية</span>
                     </div>
-                    <h1 class="text-2xl md:text-3xl font-black tracking-tight">كشف درجات التقييم (أفضل محاولة من 10 لكل فرع)</h1>
+                    <h1 class="text-2xl md:text-3xl font-black tracking-tight">كشف درجات التقييم (متوسط المحاولات المدخلة من 10 لكل فرع)</h1>
                     <p class="text-slate-200 text-xs md:text-sm font-black mt-1">إعداد المعلم: <span class="text-amber-300 font-black">د / سامي محمد العمر 🎓</span></p>
                 </div>
             </div>
@@ -213,7 +213,7 @@
         <div class="space-y-6">
             <div id="activeSectionHeaderInfo" class="bg-slate-900 text-white px-5 py-3.5 rounded-2xl flex items-center justify-between text-xs font-black shadow-md">
                 <span id="activeSectionTitleText" class="flex items-center gap-2"><i class="fas fa-layer-group text-amber-400"></i> القسم النشط</span>
-                <span id="activeSectionBadgeText" class="bg-amber-400/20 text-amber-300 px-3 py-1 rounded-lg border border-amber-400/30">أفضل محاولة (من 10) لكل فرع داخل القسم</span>
+                <span id="activeSectionBadgeText" class="bg-amber-400/20 text-amber-300 px-3 py-1 rounded-lg border border-amber-400/30">متوسط المحاولات المدخلة (من 10) لكل فرع</span>
             </div>
 
             <div id="studentsCardsContainer" class="space-y-6"></div>
@@ -334,7 +334,7 @@
             </div>
             <div class="p-6 space-y-6 overflow-y-auto flex-1 bg-slate-50 font-black">
                 <div class="bg-amber-50 border border-amber-200 p-3.5 rounded-xl text-xs text-amber-900 font-black">
-                    💡 كل فرع يأخذ أعلى درجة من المحاولات الثلاث (من 10)، ثم يجمع النظام الأقسام لتكوين النتيجة النهائية من 100.
+                    💡 كل فرع يحسب <strong>المتوسط الحسابي</strong> للمحاولات المدخلة فقط (إذا أُدخلت 3 درجات يُقسم على 3، وإذا أُدخلت 2 يُقسم على 2، وإذا 1 يُقسم على 1)، ثم يجمع النظام الأقسام لتكوين النتيجة النهائية من 100.
                 </div>
                 <div id="sectionsConfigEditorContainer" class="space-y-6"></div>
             </div>
@@ -486,6 +486,23 @@
         </div>
     </div>
 
+    <!-- نافذة تأكيد مخصصة بدلاً من alert / confirm -->
+    <div id="customConfirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl overflow-hidden font-black">
+            <div class="bg-rose-700 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-black text-sm flex items-center gap-2"><i class="fas fa-exclamation-triangle text-amber-300"></i> تأكيد الإجراء</h3>
+                <button onclick="closeModal('customConfirmModal')" class="text-rose-200 hover:text-white"><i class="fas fa-times text-lg"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <p id="customConfirmMessage" class="text-xs text-slate-700 leading-relaxed"></p>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button onclick="closeModal('customConfirmModal')" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-xs font-black">إلغاء</button>
+                    <button id="customConfirmBtn" class="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-sm">تأكيد</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="toast" class="fixed bottom-12 right-5 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 transform translate-y-20 opacity-0 transition-all duration-300 z-50 text-xs font-black border border-slate-700">
         <i id="toastIcon" class="fas fa-check-circle text-emerald-400 text-base"></i>
         <span id="toastMessage">تمت العملية بنجاح</span>
@@ -612,6 +629,16 @@
                 fixedBox.value = window.location.href.split('#')[0] + '#student';
             }
         });
+
+        function showCustomConfirm(message, onConfirm) {
+            document.getElementById('customConfirmMessage').innerText = message;
+            const btn = document.getElementById('customConfirmBtn');
+            btn.onclick = () => {
+                closeModal('customConfirmModal');
+                onConfirm();
+            };
+            document.getElementById('customConfirmModal').classList.remove('hidden');
+        }
 
         function initCloudSync() {
             if (!db) return;
@@ -743,13 +770,29 @@
             renderTable();
         }
 
-        function getBestSlotScore(student, slots) {
-            let maxScore = 0;
+        /**
+         * حساب المتوسط الحسابي للدرجات المدخلة فعلياً في الفرع:
+         * - إذا أدخل المعلم 3 درجات: المجموع ÷ 3
+         * - إذا أدخل المعلم درجتين: المجموع ÷ 2
+         * - إذا أدخل المعلم درجة واحدة: المجموع ÷ 1
+         * - إذا لم يدخل أي درجة: 0
+         */
+        function getAverageSlotScore(student, slots) {
+            let sum = 0;
+            let count = 0;
             slots.forEach(slot => {
-                let score = parseFloat(student.scores ? student.scores[slot.id] : 0) || 0;
-                if (score > maxScore) maxScore = score;
+                let rawVal = student.scores ? student.scores[slot.id] : undefined;
+                if (rawVal !== undefined && rawVal !== null && rawVal !== '') {
+                    let num = parseFloat(rawVal);
+                    if (!isNaN(num)) {
+                        sum += num;
+                        count++;
+                    }
+                }
             });
-            return maxScore;
+            if (count === 0) return 0;
+            // تقريب لأقرب منزلتين عشريتين لتجنب الكسور العشرية الطويلة (مثل 8.333333333)
+            return Math.round((sum / count) * 100) / 100;
         }
 
         function calculateCategoryTotals(student) {
@@ -760,9 +803,10 @@
             twoRowsSectionsConfig.forEach((mainSec, idx) => {
                 let secSum = 0;
                 mainSec.columns.forEach(col => {
-                    secSum += getBestSlotScore(student, col.slots);
+                    secSum += getAverageSlotScore(student, col.slots);
                 });
 
+                secSum = Math.round(secSum * 100) / 100;
                 sectionTotals[idx] = secSum;
 
                 if (idx === 1 || mainSec.id === 'written' || mainSec.title.includes('المهام الأدائية')) {
@@ -772,7 +816,7 @@
                 }
             });
 
-            let grandTotal = oralTotal + writtenTotal;
+            let grandTotal = Math.round((oralTotal + writtenTotal) * 100) / 100;
             return { oralTotal, writtenTotal, grandTotal, sectionTotals };
         }
 
@@ -822,7 +866,7 @@
 
                 <div class="bg-white rounded-2xl shadow-custom border border-slate-200 overflow-hidden mb-4">
                     <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between text-xs font-black">
-                        <span><i class="fas fa-user-graduate text-amber-400"></i> ملخص درجات الطالب التفصيلية (أفضل محاولة لكل فرع)</span>
+                        <span><i class="fas fa-user-graduate text-amber-400"></i> ملخص درجات الطالب التفصيلية (متوسط المحاولات المدخلة لكل فرع)</span>
                         <span class="bg-amber-400/20 text-amber-300 px-3 py-1 rounded-lg border border-amber-400/30">المجموع الكلي النهائي: ${totals.grandTotal} / 100 (${pct}%)</span>
                     </div>
                     <div class="overflow-x-auto p-4 space-y-4">
@@ -835,28 +879,29 @@
                     <div class="border border-slate-300 rounded-xl overflow-hidden">
                         <div class="px-4 py-2 bg-slate-800 text-white font-black text-xs flex justify-between items-center">
                             <span><i class="fas ${mainSec.icon || 'fa-book'} ml-1.5 text-amber-300"></i> ${mainSec.title}</span>
-                            <span class="bg-slate-900 px-3 py-1 rounded-lg text-amber-300 text-xs font-black">مجموع القسم الأفضل: ${secSum}</span>
+                            <span class="bg-slate-900 px-3 py-1 rounded-lg text-amber-300 text-xs font-black">مجموع متوسطات القسم: ${secSum}</span>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 p-3 bg-slate-50">
                 `;
 
                 mainSec.columns.forEach((col, cIdx) => {
                     let colColor = columnColors[cIdx % columnColors.length];
-                    let best = getBestSlotScore(std, col.slots);
+                    let avg = getAverageSlotScore(std, col.slots);
                     reportHTML += `
                         <div class="p-3 rounded-xl border ${colColor} space-y-2">
                             <div class="text-xs font-black border-b pb-1 mb-1 flex justify-between items-center">
                                 <span>${col.subTitle}</span>
-                                <span class="text-blue-900 bg-white px-2 py-0.5 rounded text-[11px] font-black shadow-2xs">الأفضل: ${best} / 10</span>
+                                <span class="text-blue-900 bg-white px-2 py-0.5 rounded text-[11px] font-black shadow-2xs">المتوسط: ${avg} / 10</span>
                             </div>
                             <div class="space-y-1">
                     `;
                     col.slots.forEach(slot => {
-                        let scoreVal = std.scores && (std.scores[slot.id] !== undefined) ? std.scores[slot.id] : '0';
+                        let hasVal = std.scores && (std.scores[slot.id] !== undefined) && std.scores[slot.id] !== '';
+                        let scoreVal = hasVal ? std.scores[slot.id] : '-';
                         reportHTML += `
                             <div class="flex justify-between items-center text-xs bg-white px-2.5 py-1 rounded-lg border border-slate-200">
                                 <span class="text-slate-600 font-black">${slot.title}</span>
-                                <span class="font-black text-slate-900">${scoreVal} <span class="text-[10px] text-slate-400 font-normal">من 10</span></span>
+                                <span class="font-black text-slate-900">${scoreVal} ${hasVal ? '<span class="text-[10px] text-slate-400 font-normal">من 10</span>' : '<span class="text-[10px] text-slate-400 font-normal">(غير مرصود)</span>'}</span>
                             </div>
                         `;
                     });
@@ -887,7 +932,7 @@
             let html = `
                 <div class="text-center border-b pb-4 mb-4 font-black">
                     <span class="text-xs font-black text-blue-900 bg-blue-50 px-3 py-1 rounded-full">ثانوية الأمير عبد المجيد</span>
-                    <h2 class="text-xl font-black text-slate-900 mt-2">تقرير درجات التقييم الشامل (أفضل محاولة من 10 لكل فرع) - الفصل (${className})</h2>
+                    <h2 class="text-xl font-black text-slate-900 mt-2">تقرير درجات التقييم الشامل (متوسط المحاولات من 10 لكل فرع) - الفصل (${className})</h2>
                     <p class="text-xs font-black text-slate-500">المعلم: د / سامي محمد العمر 🎓</p>
                 </div>
             `;
@@ -926,7 +971,7 @@
                 twoRowsSectionsConfig.forEach(mainSec => {
                     mainSec.columns.forEach((col, cIdx) => {
                         let colColor = columnColors[cIdx % columnColors.length];
-                        html += `<th class="p-2 border-l border-slate-700 ${colColor}">${col.subTitle} (الأفضل من 10)</th>`;
+                        html += `<th class="p-2 border-l border-slate-700 ${colColor}">${col.subTitle} (المتوسط من 10)</th>`;
                     });
                     html += `<th class="p-2 border-l border-slate-700 bg-emerald-900 text-emerald-300">مجموع القسم</th>`;
                 });
@@ -956,8 +1001,8 @@
                         let subCellsHTML = '';
                         mainSec.columns.forEach((col, cIdx) => {
                             let colColor = columnColors[cIdx % columnColors.length];
-                            let best = getBestSlotScore(st, col.slots);
-                            subCellsHTML += `<td class="p-2 text-center border-l border-slate-300 ${colColor} font-black text-slate-900">${best} / 10</td>`;
+                            let avg = getAverageSlotScore(st, col.slots);
+                            subCellsHTML += `<td class="p-2 text-center border-l border-slate-300 ${colColor} font-black text-slate-900">${avg} / 10</td>`;
                         });
                         let secTotal = totals.sectionTotals[mIdx] || 0;
                         subCellsHTML += `<td class="p-2 text-center border-l border-slate-300 bg-emerald-50 text-emerald-900 font-black">${secTotal}</td>`;
@@ -1125,77 +1170,6 @@
             return html;
         }
 
-        function copyClassStudentsNamesAndEmails() {
-            const select = document.getElementById('copyNamesClassSelect');
-            let html = '';
-            customClasses.forEach(c => {
-                html += `<option value="${c}">${c}</option>`;
-            });
-            select.innerHTML = html;
-            const currentFilter = document.getElementById('classFilter').value;
-            if (currentFilter && currentFilter !== 'all') {
-                select.value = currentFilter;
-            }
-            document.getElementById('classNamesModal').classList.remove('hidden');
-        }
-
-        function executeCopyClassNamesAndEmails() {
-            const className = document.getElementById('copyNamesClassSelect').value;
-            closeModal('classNamesModal');
-
-            const classStudents = students.filter(s => (s.className || '1/1') === className);
-            if (classStudents.length === 0) {
-                showToast(`لا توجد سجلات طلاب مسجلة لفصل (${className}) حالياً.`, "error");
-                return;
-            }
-
-            let textOutput = "";
-            classStudents.forEach(st => {
-                textOutput += `${st.name}\n${st.email}\n`;
-            });
-
-            navigator.clipboard.writeText(textOutput).then(() => {
-                showToast(`تم نسخ أسماء وإيميلات طلاب الفصل (${className}) بنجاح جاهزة للصق في الرفع الجماعي! 📋`);
-            });
-        }
-
-        function copyClassStudentsReportsLinks() {
-            const select = document.getElementById('copyLinksClassSelect');
-            let html = '';
-            customClasses.forEach(c => {
-                html += `<option value="${c}">${c}</option>`;
-            });
-            select.innerHTML = html;
-            const currentFilter = document.getElementById('classFilter').value;
-            if (currentFilter && currentFilter !== 'all') {
-                select.value = currentFilter;
-            }
-            document.getElementById('classLinksModal').classList.remove('hidden');
-        }
-
-        function executeCopyClassLinks() {
-            const className = document.getElementById('copyLinksClassSelect').value;
-            closeModal('classLinksModal');
-
-            const classStudents = students.filter(s => (s.className || '1/1') === className);
-            if (classStudents.length === 0) {
-                showToast(`لا توجد سجلات طلاب مسجلة لفصل (${className}) حالياً.`, "error");
-                return;
-            }
-
-            const baseUrl = window.location.href.split('#')[0];
-            let textOutput = `🔗 روابط تقارير طلاب الفصل (${className}) - د / سامي محمد العمر\n-----------------------------------\n`;
-            
-            classStudents.forEach((st, idx) => {
-                const reportUrl = `${baseUrl}#report=${encodeURIComponent(st.email.trim())}`;
-                textOutput += `${idx + 1}. ${st.name}: ${reportUrl}\n`;
-            });
-
-            navigator.clipboard.writeText(textOutput).then(() => {
-                showToast(`تم نسخ روابط تقارير جميع طلاب الفصل (${className}) بنجاح! 📋`);
-            });
-        }
-
         function openClassReportModal(mode) {
             document.getElementById('selectedReportMode').value = mode;
             const select = document.getElementById('reportClassSelect');
@@ -1245,16 +1219,12 @@
                 renderDirectClassReport(className);
             } else if (mode === 'table-link') {
                 const reportUrl = `${baseUrl}#class-report=${encodeURIComponent(className)}`;
-                navigator.clipboard.writeText(reportUrl).then(() => {
-                    showToast(`تم نسخ رابط الكشف الشامل للفصل (${className}) للمدير بنجاح! 📋`);
-                });
+                copyToClipboardFallback(reportUrl, `تم نسخ رابط الكشف الشامل للفصل (${className}) للمدير بنجاح! 📋`);
             } else if (mode === 'chart') {
                 renderDirectChartReport(className);
             } else if (mode === 'chart-link') {
                 const chartUrl = `${baseUrl}#chart-report=${encodeURIComponent(className)}`;
-                navigator.clipboard.writeText(chartUrl).then(() => {
-                    showToast(`تم نسخ رابط التقرير البياني للفصل (${className}) للمدير بنجاح! 📊📋`);
-                });
+                copyToClipboardFallback(chartUrl, `تم نسخ رابط التقرير البياني للفصل (${className}) للمدير بنجاح! 📊📋`);
             }
         }
 
@@ -1427,7 +1397,7 @@
             renderSectionTabs();
             renderTable();
             await saveAllToCloud();
-            showToast("تم تحديث وحفظ الأقسام والمحاولات بنجاح! 🚀");
+            showToast("تم تحديث وحفظ الأقسام والمحاولات بنجاح! 🚀", "success");
         }
 
         function toggleDropdown(dropdownId, event) {
@@ -1554,9 +1524,9 @@
                 renderTable();
 
                 if (addedCount > 0) {
-                    showToast(`تم سحب واستيراد ${addedCount} طالب من السحابة بنجاح! 🎉`);
+                    showToast(`تم سحب واستيراد ${addedCount} طالب من السحابة بنجاح! 🎉`, "success");
                 } else {
-                    showToast(`جميع طلاب السحابة (${snap.size}) مضافون بالفعل.`);
+                    showToast(`جميع طلاب السحابة (${snap.size}) مضافون بالفعل.`, "success");
                 }
             } catch(e) {
                 console.error(e);
@@ -1577,7 +1547,7 @@
             const currentSec = twoRowsSectionsConfig[activeMainSectionIndex] || twoRowsSectionsConfig[0];
 
             document.getElementById('activeSectionTitleText').innerHTML = `<i class="fas ${currentSec.icon || 'fa-folder'} text-amber-300"></i> القسم النشط: ${currentSec.title}`;
-            document.getElementById('activeSectionBadgeText').innerText = `أفضل محاولة (من 10) لكل فرع داخل القسم`;
+            document.getElementById('activeSectionBadgeText').innerText = `متوسط المحاولات المدخلة (من 10) لكل فرع داخل القسم`;
 
             const filteredStudents = students.filter(st => {
                 const matchSearch = !searchVal || st.name.toLowerCase().includes(searchVal) || st.email.toLowerCase().includes(searchVal);
@@ -1617,7 +1587,7 @@
                                     <i class="fas fa-layer-group text-blue-600 ml-1"></i> الفصل: ${st.className || '1/1'}
                                 </span>
                                 <span class="px-3.5 py-1.5 bg-indigo-50 text-indigo-900 rounded-xl border border-indigo-200 text-xs font-black shadow-2xs">
-                                    مجموع القسم الأفضل: <span class="text-indigo-700 font-black">${currentSecSum}</span>
+                                    مجموع متوسط القسم: <span class="text-indigo-700 font-black">${currentSecSum}</span>
                                 </span>
                                 <span class="px-3.5 py-1.5 bg-amber-50 text-amber-900 rounded-xl border border-amber-200 text-xs font-black shadow-2xs">
                                     المجموع النهائي الكلي: <span class="text-amber-700 font-black">${totals.grandTotal}</span> من 100 (${pct}%)
@@ -1636,25 +1606,35 @@
 
                 currentSec.columns.forEach((col, cIdx) => {
                     let colColor = columnColors[cIdx % columnColors.length];
-                    let bestScore = getBestSlotScore(st, col.slots);
+                    let avgScore = getAverageSlotScore(st, col.slots);
+                    
+                    // حساب عدد المحاولات المدخلة فعلياً لعرض مؤشر واضح للمعلم (مثلاً: ÷ 2 أو ÷ 3)
+                    let enteredCount = 0;
+                    col.slots.forEach(s => {
+                        let v = st.scores ? st.scores[s.id] : undefined;
+                        if (v !== undefined && v !== null && v !== '' && !isNaN(parseFloat(v))) enteredCount++;
+                    });
+                    let divLabel = enteredCount > 0 ? ` (÷ ${enteredCount})` : '';
+
                     cardsHTML += `
                         <div class="p-4 rounded-2xl border-2 ${colColor} space-y-3 shadow-2xs">
                             <div class="text-xs font-black border-b border-slate-200/60 pb-2 mb-2 flex justify-between items-center">
                                 <span class="text-slate-900 font-black">${col.subTitle}</span>
-                                <span class="text-[11px] bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-blue-900 font-black shadow-2xs">الأفضل: ${bestScore} / 10</span>
+                                <span class="text-[11px] bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-blue-900 font-black shadow-2xs">المتوسط${divLabel}: ${avgScore} / 10</span>
                             </div>
                             <div class="grid grid-cols-3 gap-2">
                     `;
 
                     col.slots.forEach(slot => {
-                        let scoreVal = st.scores && (st.scores[slot.id] !== undefined) ? st.scores[slot.id] : '';
+                        let scoreVal = (st.scores && st.scores[slot.id] !== undefined && st.scores[slot.id] !== null) ? st.scores[slot.id] : '';
                         cardsHTML += `
                             <div class="text-center bg-white p-2.5 rounded-xl border border-slate-200/85 shadow-2xs hover:border-blue-400 transition space-y-1">
                                 <div class="text-[10px] text-slate-500 font-black">${slot.title}</div>
                                 <input type="number" step="0.5" min="0" max="10" 
                                     value="${scoreVal}" 
+                                    placeholder="-"
                                     onchange="updateStudentScore('${st.id}', '${slot.id}', this.value, 10)" 
-                                    class="w-full text-center py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-900 focus:outline-none focus:border-blue-600 transition" title="الحد الأقصى: 10">
+                                    class="w-full text-center py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-900 focus:outline-none focus:border-blue-600 transition" title="الحد الأقصى: 10 (اتركه فارغاً لعدم احتسابه في القسمة)">
                                 <div class="text-[9px] text-slate-400 font-black tracking-tighter">من 10</div>
                             </div>
                         `;
@@ -1670,27 +1650,37 @@
         }
 
         async function updateStudentScore(stdId, slotId, val, maxVal) {
-            let numericVal = parseFloat(val);
-            if (isNaN(numericVal)) numericVal = 0;
+            let trimmedVal = (val || '').toString().trim();
+            let std = students.find(s => s.id === stdId);
+            if (!std) return;
+            if (!std.scores) std.scores = {};
+
+            // إذا مسح المعلم القيمة (ترك الحقل فارغاً)، نحذفها من الكائن حتى لا تُحسب ضمن عدد المدخلات في القسمة
+            if (trimmedVal === '') {
+                delete std.scores[slotId];
+                renderTable();
+                await saveAllToCloud();
+                return;
+            }
+
+            let numericVal = parseFloat(trimmedVal);
+            if (isNaN(numericVal)) {
+                delete std.scores[slotId];
+                renderTable();
+                return;
+            }
             if (numericVal < 0) numericVal = 0;
             
             if (numericVal > maxVal) {
                 showToast(`عذراً، الدرجة (${numericVal}) أكبر من المسموح (الحد الأقصى لهذه المحاولة: ${maxVal})! ⚠️`, "error");
-                let std = students.find(s => s.id === stdId);
-                if (std && std.scores) {
-                    delete std.scores[slotId]; 
-                }
+                delete std.scores[slotId]; 
                 renderTable();
                 return;
             }
 
-            let std = students.find(s => s.id === stdId);
-            if (std) {
-                if (!std.scores) std.scores = {};
-                std.scores[slotId] = numericVal;
-                renderTable();
-                await saveAllToCloud();
-            }
+            std.scores[slotId] = numericVal;
+            renderTable();
+            await saveAllToCloud();
         }
 
         function populateClassOptions() {
@@ -1712,24 +1702,24 @@
         async function deleteCurrentClassStudents() {
             const classFilterVal = document.getElementById('classFilter').value;
             if (classFilterVal === 'all') {
-                alert("يرجى اختيار فصل محدد من قائمة (كل الفصول) أولاً لحذف طلابه.");
+                showToast("يرجى اختيار فصل محدد من قائمة (كل الفصول) أولاً لحذف طلابه.", "error");
                 return;
             }
-            if (confirm(`هل أنت متأكد من حذف جميع طلاب الفصل (${classFilterVal})؟`)) {
+            showCustomConfirm(`هل أنت متأكد من حذف جميع طلاب الفصل (${classFilterVal})؟`, async () => {
                 students = students.filter(s => s.className !== classFilterVal);
                 renderTable();
                 await saveAllToCloud();
-                showToast(`تم حذف طلاب الفصل ${classFilterVal} بنجاح.`);
-            }
+                showToast(`تم حذف طلاب الفصل ${classFilterVal} بنجاح.`, "success");
+            });
         }
 
         async function deleteAllStudentsConfirm() {
-            if (confirm("تحذير تدميري: هل أنت متأكد من حذف جميع الطلاب نهائياً؟")) {
+            showCustomConfirm("تحذير تدميري: هل أنت متأكد من حذف جميع الطلاب نهائياً؟", async () => {
                 students = [];
                 renderTable();
                 await saveAllToCloud();
-                showToast("تم تصفية وحذف كافة الطلاب.");
-            }
+                showToast("تم تصفية وحذف كافة الطلاب.", "success");
+            });
         }
 
         function openAddStudentModal() {
@@ -1781,7 +1771,7 @@
                     std.email = email;
                     std.className = className;
                     std.phone = phone;
-                    showToast("تم تحديث بيانات الطالب بنجاح!");
+                    showToast("تم تحديث بيانات الطالب بنجاح!", "success");
                 }
             } else {
                 let exists = students.find(s => s.email.toLowerCase() === email.toLowerCase());
@@ -1797,7 +1787,7 @@
                     phone: phone,
                     scores: {}
                 });
-                showToast("تمت إضافة الطالب الجديد بنجاح!");
+                showToast("تمت إضافة الطالب الجديد بنجاح!", "success");
             }
 
             renderTable();
@@ -1806,12 +1796,12 @@
         }
 
         async function deleteStudent(stdId) {
-            if (confirm("هل أنت متأكد من حذف هذا الطالب؟")) {
+            showCustomConfirm("هل أنت متأكد من حذف هذا الطالب؟", async () => {
                 students = students.filter(s => s.id !== stdId);
                 renderTable();
                 await saveAllToCloud();
-                showToast("تم حذف الطالب.");
-            }
+                showToast("تم حذف الطالب.", "success");
+            });
         }
 
         function openManageClassesModal() {
@@ -1841,7 +1831,7 @@
                 populateClassOptions();
                 renderClassesList();
                 await saveAllToCloud();
-                showToast("تمت إضافة الفصل بنجاح!");
+                showToast("تمت إضافة الفصل بنجاح!", "success");
             }
         }
 
@@ -1897,7 +1887,7 @@
             renderTable();
             closeModal('bulkImportModal');
             await saveAllToCloud();
-            showToast(`تمت معالجة وإضافة ${count} طالب للسحابة بنجاح!`);
+            showToast(`تمت معالجة وإضافة ${count} طالب للسحابة بنجاح!`, "success");
         }
 
         function openReportModal(stdId) {
@@ -1912,9 +1902,7 @@
             if (!currentReportStudent || !currentReportStudent.email) return;
             const baseUrl = window.location.href.split('#')[0];
             const reportUrl = `${baseUrl}#report=${currentReportStudent.email.trim()}`;
-            navigator.clipboard.writeText(reportUrl).then(() => {
-                showToast("تم نسخ رابط التقرير المباشر (بايميل الطالب) بنجاح! 📋");
-            });
+            copyToClipboardFallback(reportUrl, "تم نسخ رابط التقرير المباشر (بايميل الطالب) بنجاح! 📋");
         }
 
         async function queryStudentGrades() {
@@ -1955,9 +1943,7 @@
 
         function copyStudentPortalLink() {
             const portalUrl = window.location.href.split('#')[0] + '#student';
-            navigator.clipboard.writeText(portalUrl).then(() => {
-                showToast("تم نسخ رابط بوابة الطلاب الثابت بنجاح! 📋 يمكنك مشاركته مع الطلاب.");
-            });
+            copyToClipboardFallback(portalUrl, "تم نسخ رابط بوابة الطلاب الثابت بنجاح! 📋 يمكنك مشاركته مع الطلاب.");
         }
 
         function shareReportWhatsApp() {
@@ -1975,7 +1961,7 @@
             const totals = calculateCategoryTotals(currentReportStudent);
             const pct = Math.round((totals.grandTotal / 100) * 100) || 0;
             let msg = `تقرير درجات الطالب: ${currentReportStudent.name}\nالمجموع الكلي النهائي: ${totals.grandTotal} من 100 (${pct}%)\n`;
-            navigator.clipboard.writeText(msg).then(() => showToast("تم نسخ التقرير للحافظة! 📋"));
+            copyToClipboardFallback(msg, "تم نسخ التقرير للحافظة! 📋");
         }
 
         async function saveAllToCloud() {
@@ -1987,7 +1973,7 @@
                     sectionsConfig: twoRowsSectionsConfig,
                     updatedAt: new Date().toLocaleString('ar-SA')
                 });
-                showToast("تم حفظ صفوف الأقسام والدرجات بالسحابة بنجاح! 💾");
+                showToast("تم حفظ صفوف الأقسام والدرجات بالسحابة بنجاح! 💾", "success");
             } catch(e) {
                 console.error("Cloud save error:", e);
                 showToast("تعذرت المزامنة بالسحابة.", "error");
@@ -1998,7 +1984,7 @@
             document.getElementById(modalId).classList.add('hidden');
         }
 
-        function showToast(msg, type = 'error') {
+        function showToast(msg, type = 'success') {
             const toast = document.getElementById('toast');
             const icon = document.getElementById('toastIcon');
             const text = document.getElementById('toastMessage');
@@ -2006,6 +1992,22 @@
             icon.className = type === 'error' ? "fas fa-exclamation-circle text-rose-400 text-base" : "fas fa-check-circle text-emerald-400 text-base";
             toast.classList.remove('translate-y-20', 'opacity-0');
             setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+        }
+
+        function copyToClipboardFallback(text, successMsg) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg, "success");
+            } catch (err) {
+                showToast("تعذر النسخ التلقائي.", "error");
+            }
+            document.body.removeChild(textarea);
         }
 
         function copyClassStudentsNamesAndEmails() {
@@ -2037,9 +2039,7 @@
                 textOutput += `${st.name}\n${st.email}\n`;
             });
 
-            navigator.clipboard.writeText(textOutput).then(() => {
-                showToast(`تم نسخ أسماء وإيميلات طلاب الفصل (${className}) بنجاح جاهزة للصق في الرفع الجماعي! 📋`);
-            });
+            copyToClipboardFallback(textOutput, `تم نسخ أسماء وإيميلات طلاب الفصل (${className}) بنجاح جاهزة للصق في الرفع الجماعي! 📋`);
         }
 
         function copyClassStudentsReportsLinks() {
@@ -2074,9 +2074,7 @@
                 textOutput += `${idx + 1}. ${st.name}: ${reportUrl}\n`;
             });
 
-            navigator.clipboard.writeText(textOutput).then(() => {
-                showToast(`تم نسخ روابط تقارير جميع طلاب الفصل (${className}) بنجاح! 📋`);
-            });
+            copyToClipboardFallback(textOutput, `تم نسخ روابط تقارير جميع طلاب الفصل (${className}) بنجاح! 📋`);
         }
     </script>
 </body>
