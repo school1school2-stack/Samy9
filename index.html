@@ -132,6 +132,10 @@
                     <p class="text-slate-200 text-xs md:text-sm font-black mt-1">إعداد المعلم: <span class="text-amber-300 font-black">د / سامي محمد العمر 🎓</span></p>
                 </div>
             </div>
+            <div id="cloudSyncIndicator" class="px-3.5 py-2 rounded-xl bg-slate-900/50 border border-white/15 text-xs font-black flex items-center gap-2">
+                <i class="fas fa-spinner fa-spin text-amber-300"></i>
+                <span>جاري الاتصال بالسحابة وجلب الأسماء...</span>
+            </div>
         </div>
     </header>
 
@@ -266,10 +270,18 @@
 
             <div id="studentsCardsContainer" class="space-y-6"></div>
 
-            <div id="table-empty-state" class="hidden bg-white rounded-2xl p-12 text-center border border-slate-200 shadow-sm">
-                <i class="fas fa-folder-open text-4xl text-slate-300 mb-3 block"></i>
-                <p class="text-slate-600 font-black">لا يوجد طلاب مضافين بحسب شروط البحث.</p>
-                <p class="text-slate-400 text-xs font-black mt-1">استخدم خيار "إضافة طالب" أو "سحب طلاب السحابة" لإضافة الطلاب.</p>
+            <div id="table-empty-state" class="hidden bg-white rounded-2xl p-12 text-center border border-slate-200 shadow-sm space-y-3">
+                <i class="fas fa-folder-open text-4xl text-slate-300 mb-1 block"></i>
+                <p class="text-slate-700 font-black text-sm">لا يوجد طلاب معروضون حالياً في القائمة.</p>
+                <p class="text-slate-400 text-xs font-black">يمكنك سحب الأسماء المسجلة في السحابة فوراً أو رفع قائمة جديدة:</p>
+                <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
+                    <button onclick="importAllAllowedFromCloud()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow-sm flex items-center gap-2">
+                        <i class="fas fa-cloud-download-alt"></i> سحب واستيراد طلاب السحابة الآن
+                    </button>
+                    <button onclick="openBulkImportModal()" class="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black shadow-sm flex items-center gap-2">
+                        <i class="fas fa-file-import"></i> رفع جماعي للأسماء
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -1320,6 +1332,56 @@
             measurementId: "G-M0BB8TTD91"
         };
 
+        // حفظ واسترجاع نسخة محلية فورية لضمان عدم ضياع العرض أبداً
+        function saveLocalBackup() {
+            try {
+                localStorage.setItem('samy_eval_backup_v1', JSON.stringify({
+                    students,
+                    classes: customClasses,
+                    sectionsConfig: twoRowsSectionsConfig,
+                    accessSettings
+                }));
+            } catch (e) {}
+        }
+
+        function loadLocalBackup() {
+            try {
+                const raw = localStorage.getItem('samy_eval_backup_v1');
+                if (!raw) return false;
+                const data = JSON.parse(raw);
+                if (Array.isArray(data.students) && data.students.length > 0) {
+                    students = sortStudentsAlphabetically(data.students);
+                }
+                if (Array.isArray(data.classes) && data.classes.length > 0) {
+                    customClasses = data.classes;
+                }
+                if (Array.isArray(data.sectionsConfig) && data.sectionsConfig.length > 0) {
+                    twoRowsSectionsConfig = data.sectionsConfig;
+                }
+                if (data.accessSettings) {
+                    accessSettings = Object.assign({}, accessSettings, data.accessSettings);
+                }
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function setCloudSyncStatus(statusType, text) {
+            const el = document.getElementById('cloudSyncIndicator');
+            if (!el) return;
+            if (statusType === 'ok') {
+                el.className = 'px-3.5 py-2 rounded-xl bg-emerald-950/70 border border-emerald-400/40 text-emerald-200 text-xs font-black flex items-center gap-2';
+                el.innerHTML = `<i class="fas fa-cloud-check text-emerald-400"></i><span>${text}</span>`;
+            } else if (statusType === 'error') {
+                el.className = 'px-3.5 py-2 rounded-xl bg-rose-950/70 border border-rose-400/40 text-rose-200 text-xs font-black flex items-center gap-2';
+                el.innerHTML = `<i class="fas fa-exclamation-triangle text-rose-400"></i><span>${text}</span>`;
+            } else {
+                el.className = 'px-3.5 py-2 rounded-xl bg-slate-900/50 border border-white/15 text-amber-200 text-xs font-black flex items-center gap-2';
+                el.innerHTML = `<i class="fas fa-spinner fa-spin text-amber-300"></i><span>${text}</span>`;
+            }
+        }
+
         try {
             if (!firebase.apps.length) {
                 firebase.initializeApp(firebaseConfig);
@@ -1329,13 +1391,22 @@
             firebase.auth().signInAnonymously().then(() => {
                 initCloudSync();
             }).catch(err => {
+                console.warn("Auth fallback:", err);
                 initCloudSync();
             });
         } catch(e) {
             console.warn("Firebase warning:", e);
+            setCloudSyncStatus('error', 'تعذر تهيئة الاتصال بالسحابة');
         }
 
         window.addEventListener('DOMContentLoaded', () => {
+            // تهيئة العرض فوراً من الذاكرة المحلية قبل انتظار استجابة الشبكة
+            loadLocalBackup();
+            populateClassOptions();
+            renderSectionTabs();
+            renderAccessStatusBanner();
+            renderTable();
+
             updateLiveFloatingClock();
             setInterval(updateLiveFloatingClock, 1000);
             initDraggableFloatingClock();
@@ -1366,53 +1437,110 @@
                     const data = doc.data();
                     allowedStudentsCache.push({
                         email: doc.id,
-                        name: data.name || "طالب"
+                        name: data.name || "طالب",
+                        className: data.className || ''
                     });
                 });
                 allowedStudentsCache.sort((a, b) => compareArabicNames(a.name, b.name));
                 filterAllowedStudents('');
+            }, err => {
+                console.warn("allowed_students listener error:", err);
             });
 
-            db.collection("app_data").doc("main_state").onSnapshot(doc => {
+            db.collection("app_data").doc("main_state").onSnapshot(async doc => {
                 if (doc.exists) {
                     const data = doc.data();
-                    if (data.students) students = sortStudentsAlphabetically(data.students);
-                    if (data.classes && data.classes.length > 0) customClasses = data.classes;
-                    if (data.sectionsConfig && data.sectionsConfig.length > 0) twoRowsSectionsConfig = data.sectionsConfig;
+                    if (Array.isArray(data.students)) {
+                        students = sortStudentsAlphabetically(data.students);
+                    }
+                    if (Array.isArray(data.classes) && data.classes.length > 0) {
+                        customClasses = data.classes;
+                    }
+                    if (Array.isArray(data.sectionsConfig) && data.sectionsConfig.length > 0) {
+                        twoRowsSectionsConfig = data.sectionsConfig;
+                    }
                     if (data.accessSettings) {
                         accessSettings = Object.assign({}, accessSettings, data.accessSettings);
                     }
-                    
-                    populateClassOptions();
-                    renderSectionTabs();
-                    renderAccessStatusBanner();
-                    renderTable();
-                    checkUrlReportParam(); 
-                } else {
-                    saveAllToCloud();
-                    populateClassOptions();
-                    renderSectionTabs();
-                    renderAccessStatusBanner();
-                    renderTable();
-                }
-            }, err => {
-                db.collection("app_data").doc("main_state").get().then(d => {
-                    if (d.exists) {
-                        const data = d.data();
-                        if (data.students) students = sortStudentsAlphabetically(data.students);
-                        if (data.classes && data.classes.length > 0) customClasses = data.classes;
-                        if (data.sectionsConfig && data.sectionsConfig.length > 0) twoRowsSectionsConfig = data.sectionsConfig;
-                        if (data.accessSettings) {
-                            accessSettings = Object.assign({}, accessSettings, data.accessSettings);
-                        }
+
+                    // إذا كانت قائمة الطلاب في main_state فارغة، نتحقق تلقائياً من allowed_students
+                    if (students.length === 0) {
+                        await tryAutoSeedFromAllowedStudents(false);
                     }
+
+                    saveLocalBackup();
                     populateClassOptions();
                     renderSectionTabs();
                     renderAccessStatusBanner();
                     renderTable();
                     checkUrlReportParam();
+                    setCloudSyncStatus('ok', `متصل بالسحابة • عدد الطلاب: ${students.length}`);
+                } else {
+                    // المستند غير موجود بعد: نجلب الأسماء من allowed_students أولاً قبل الحفظ
+                    await tryAutoSeedFromAllowedStudents(true);
+                    saveLocalBackup();
+                    populateClassOptions();
+                    renderSectionTabs();
+                    renderAccessStatusBanner();
+                    renderTable();
+                    checkUrlReportParam();
+                    setCloudSyncStatus('ok', `متصل بالسحابة • عدد الطلاب: ${students.length}`);
+                }
+            }, err => {
+                console.error("onSnapshot main_state error:", err);
+                db.collection("app_data").doc("main_state").get().then(async d => {
+                    if (d.exists) {
+                        const data = d.data();
+                        if (Array.isArray(data.students)) students = sortStudentsAlphabetically(data.students);
+                        if (Array.isArray(data.classes) && data.classes.length > 0) customClasses = data.classes;
+                        if (Array.isArray(data.sectionsConfig) && data.sectionsConfig.length > 0) twoRowsSectionsConfig = data.sectionsConfig;
+                        if (data.accessSettings) {
+                            accessSettings = Object.assign({}, accessSettings, data.accessSettings);
+                        }
+                    }
+                    if (students.length === 0) {
+                        await tryAutoSeedFromAllowedStudents(false);
+                    }
+                    saveLocalBackup();
+                    populateClassOptions();
+                    renderSectionTabs();
+                    renderAccessStatusBanner();
+                    renderTable();
+                    checkUrlReportParam();
+                    setCloudSyncStatus('ok', `تم التحميل • عدد الطلاب: ${students.length}`);
+                }).catch(e2 => {
+                    setCloudSyncStatus('error', 'تعذر قراءة بيانات السحابة (تحقق من الإنترنت)');
                 });
             });
+        }
+
+        async function tryAutoSeedFromAllowedStudents(shouldSaveToCloud) {
+            if (!db) return;
+            try {
+                const snap = await db.collection("allowed_students").get();
+                if (!snap.empty) {
+                    let imported = [];
+                    snap.forEach(doc => {
+                        const d = doc.data();
+                        imported.push({
+                            id: 'std_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+                            name: d.name || "طالب",
+                            email: doc.id,
+                            className: d.className || customClasses[0] || '1/1',
+                            phone: d.phone || '',
+                            scores: {}
+                        });
+                    });
+                    if (imported.length > 0) {
+                        students = sortStudentsAlphabetically(imported);
+                        if (shouldSaveToCloud) {
+                            await saveAllToCloud(true);
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn("Auto-seed error:", e);
+            }
         }
 
         function checkStudentAccess(student) {
@@ -2478,7 +2606,7 @@
                 let addedCount = 0;
 
                 if (snap.empty) {
-                    showToast("قائمة السحابة فارغة حالياً.", "error");
+                    showToast("قائمة السحابة (allowed_students) فارغة حالياً.", "error");
                     return;
                 }
 
@@ -2487,27 +2615,29 @@
                     const email = doc.id;
                     const name = data.name || "طالب";
 
-                    let exists = students.find(s => s.email === email);
+                    let exists = students.find(s => s.email && s.email.toLowerCase() === email.toLowerCase());
                     if (!exists) {
                         students.push({
                             id: 'std_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
                             name: name,
                             email: email,
-                            className: customClasses[0] || '1/1',
+                            className: data.className || customClasses[0] || '1/1',
+                            phone: data.phone || '',
                             scores: {}
                         });
                         addedCount++;
                     }
                 });
 
-                await saveAllToCloud();
+                students = sortStudentsAlphabetically(students);
                 populateClassOptions();
                 renderTable();
+                await saveAllToCloud();
 
                 if (addedCount > 0) {
                     showToast(`تم سحب واستيراد ${addedCount} طالب من السحابة بنجاح! 🎉`, "success");
                 } else {
-                    showToast(`جميع طلاب السحابة (${snap.size}) مضافون بالفعل.`, "success");
+                    showToast(`جميع طلاب السحابة (${snap.size}) معروضون بالفعل.`, "success");
                 }
             } catch(e) {
                 console.error(e);
@@ -2531,8 +2661,8 @@
             document.getElementById('activeSectionBadgeText').innerText = `متوسط المحاولات المدخلة حسب الدرجة العظمى لكل فرع`;
 
             const filteredStudents = sortStudentsAlphabetically(students.filter(st => {
-                const matchSearch = !searchVal || st.name.toLowerCase().includes(searchVal) || st.email.toLowerCase().includes(searchVal);
-                const matchClass = (classVal === 'all') || (st.className === classVal);
+                const matchSearch = !searchVal || (st.name && st.name.toLowerCase().includes(searchVal)) || (st.email && st.email.toLowerCase().includes(searchVal));
+                const matchClass = (classVal === 'all') || ((st.className || '1/1') === classVal);
                 return matchSearch && matchClass;
             }));
 
@@ -2667,16 +2797,30 @@
         function populateClassOptions() {
             const classFilter = document.getElementById('classFilter');
             const stdClassSelect = document.getElementById('stdClassSelect');
+            const prevFilterVal = classFilter ? classFilter.value : 'all';
             
+            // دمج الفصول المخصصة مع أي فصول موجودة فعلياً لدى الطلاب حتى لا يختفي أي طالب
+            const allKnownClasses = [...customClasses];
+            students.forEach(s => {
+                if (s.className && !allKnownClasses.includes(s.className)) {
+                    allKnownClasses.push(s.className);
+                }
+            });
+
             let classOptionsHTML = '<option value="all">كل الفصول</option>';
             let modalSelectHTML = '';
             
-            customClasses.forEach(c => {
+            allKnownClasses.forEach(c => {
                 classOptionsHTML += `<option value="${c}">${c}</option>`;
                 modalSelectHTML += `<option value="${c}">${c}</option>`;
             });
 
-            if (classFilter) classFilter.innerHTML = classOptionsHTML;
+            if (classFilter) {
+                classFilter.innerHTML = classOptionsHTML;
+                if (prevFilterVal === 'all' || allKnownClasses.includes(prevFilterVal)) {
+                    classFilter.value = prevFilterVal;
+                }
+            }
             if (stdClassSelect) stdClassSelect.innerHTML = modalSelectHTML;
         }
 
@@ -2968,9 +3112,10 @@
             copyToClipboardFallback(msg, "تم نسخ التقرير للحافظة! 📋");
         }
 
-        async function saveAllToCloud() {
-            if (!db) return;
+        async function saveAllToCloud(silent = false) {
             students = sortStudentsAlphabetically(students);
+            saveLocalBackup();
+            if (!db) return;
             try {
                 await db.collection("app_data").doc("main_state").set({
                     students: students,
@@ -2979,10 +3124,16 @@
                     accessSettings: accessSettings,
                     updatedAt: new Date().toLocaleString('ar-SA')
                 });
-                showToast("تم حفظ صفوف الأقسام والدرجات وإعدادات الدخول بالسحابة بنجاح! 💾", "success");
+                setCloudSyncStatus('ok', `متصل بالسحابة • عدد الطلاب: ${students.length}`);
+                if (!silent) {
+                    showToast("تم حفظ صفوف الأقسام والدرجات وإعدادات الدخول بالسحابة بنجاح! 💾", "success");
+                }
             } catch(e) {
                 console.error("Cloud save error:", e);
-                showToast("تعذرت المزامنة بالسحابة.", "error");
+                setCloudSyncStatus('error', 'تعذرت المزامنة بالسحابة');
+                if (!silent) {
+                    showToast("تعذرت المزامنة بالسحابة.", "error");
+                }
             }
         }
 
