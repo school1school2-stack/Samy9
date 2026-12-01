@@ -132,6 +132,10 @@
                     <p class="text-slate-200 text-xs md:text-sm font-black mt-1">إعداد المعلم: <span class="text-amber-300 font-black">د / سامي محمد العمر 🎓</span></p>
                 </div>
             </div>
+            <div id="cloudConnectionStatus" class="px-3.5 py-2 rounded-xl bg-white/10 border border-white/20 text-xs font-black flex items-center gap-2">
+                <i class="fas fa-circle-notch fa-spin text-amber-300"></i>
+                <span>جاري الاتصال بالسحابة...</span>
+            </div>
         </div>
     </header>
 
@@ -153,7 +157,7 @@
                         <button onclick="toggleDropdown('studentsDropdown', event)" class="px-3.5 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-black flex items-center gap-1.5 transition shadow-sm">
                             <i class="fas fa-users-cog"></i> إدارة الطلاب والرفع <i class="fas fa-chevron-down text-[10px] mr-1"></i>
                         </button>
-                        <div id="studentsDropdown" class="hidden absolute right-0 mt-2 w-60 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 font-black">
+                        <div id="studentsDropdown" class="hidden absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 font-black">
                             <button onclick="openAddStudentModal()" class="w-full text-right px-4 py-2 text-xs font-black text-slate-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2">
                                 <i class="fas fa-user-plus text-blue-600"></i> إضافة طالب
                             </button>
@@ -174,9 +178,9 @@
 
                     <div class="relative inline-block text-right">
                         <button onclick="toggleDropdown('settingsDropdown', event)" class="px-3.5 py-2 bg-purple-700 hover:bg-purple-800 text-white rounded-xl text-xs font-black flex items-center gap-1.5 transition shadow-sm">
-                            <i class="fas fa-cogs"></i> الإعدادات والأقسام <i class="fas fa-chevron-down text-[10px] mr-1"></i>
+                            <i class="fas fa-cogs"></i> الإعدادات والنسخ الاحتياطي <i class="fas fa-chevron-down text-[10px] mr-1"></i>
                         </button>
-                        <div id="settingsDropdown" class="hidden absolute right-0 mt-2 w-60 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 font-black">
+                        <div id="settingsDropdown" class="hidden absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 font-black">
                             <button onclick="openManageClassesModal()" class="w-full text-right px-4 py-2 text-xs font-black text-slate-700 hover:bg-purple-50 hover:text-purple-700 flex items-center gap-2">
                                 <i class="fas fa-layer-group text-purple-600"></i> إدارة الفصول والشعب
                             </button>
@@ -186,6 +190,20 @@
                             <button onclick="openAccessControlModal()" class="w-full text-right px-4 py-2 text-xs font-black text-slate-700 hover:bg-rose-50 hover:text-rose-700 flex items-center gap-2 border-t border-slate-100">
                                 <i class="fas fa-clock text-rose-600"></i> أوقات دخول وإيقاف الطلاب
                             </button>
+                            <div class="border-t border-slate-100 my-1"></div>
+                            <button onclick="restoreFromCloudBackup()" class="w-full text-right px-4 py-2 text-xs font-black text-amber-800 hover:bg-amber-50 flex items-center gap-2">
+                                <i class="fas fa-history text-amber-600"></i> استعادة آخر نسخة سحابية احتياطية
+                            </button>
+                            <button onclick="inspectCloudData()" class="w-full text-right px-4 py-2 text-xs font-black text-purple-800 hover:bg-purple-50 flex items-center gap-2">
+                                <i class="fas fa-search-plus text-purple-600"></i> فحص محتويات السحابة بالكامل
+                            </button>
+                            <button onclick="exportLocalBackupJSON()" class="w-full text-right px-4 py-2 text-xs font-black text-emerald-800 hover:bg-emerald-50 flex items-center gap-2">
+                                <i class="fas fa-download text-emerald-600"></i> تنزيل نسخة احتياطية على جهازي
+                            </button>
+                            <label class="w-full text-right px-4 py-2 text-xs font-black text-blue-800 hover:bg-blue-50 flex items-center gap-2 cursor-pointer">
+                                <i class="fas fa-upload text-blue-600"></i> استيراد نسخة احتياطية من ملف
+                                <input type="file" accept=".json" onchange="importLocalBackupJSON(event)" class="hidden">
+                            </label>
                         </div>
                     </div>
 
@@ -242,7 +260,7 @@
                         </div>
                     </div>
 
-                    <button onclick="saveAllToCloud()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center gap-1.5 transition shadow-sm">
+                    <button onclick="saveAllToCloud(true)" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center gap-1.5 transition shadow-sm">
                         <i class="fas fa-cloud-upload-alt"></i> حفظ السحابة
                     </button>
                 </div>
@@ -269,7 +287,7 @@
             <div id="table-empty-state" class="hidden bg-white rounded-2xl p-12 text-center border border-slate-200 shadow-sm">
                 <i class="fas fa-folder-open text-4xl text-slate-300 mb-3 block"></i>
                 <p class="text-slate-600 font-black">لا يوجد طلاب مضافين بحسب شروط البحث.</p>
-                <p class="text-slate-400 text-xs font-black mt-1">استخدم خيار "إضافة طالب" أو "سحب طلاب السحابة" لإضافة الطلاب.</p>
+                <p class="text-slate-400 text-xs font-black mt-1">استخدم خيار "إضافة طالب" أو "سحب طلاب السحابة" لإضافة الطلاب، أو استعد النسخة الاحتياطية من قائمة الإعدادات.</p>
             </div>
         </div>
     </div>
@@ -319,10 +337,9 @@
         </div>
     </div>
 
-    <!-- البطاقة العائمة الموحدة: الساعة المتحركة + عداد زمن الحصة التنازلي + توقيع د / سامي محمد العمر -->
+    <!-- البطاقة العائمة الموحدة -->
     <div id="floatingClockBadge" class="fixed bottom-14 right-4 z-[65] floating-motion bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 hover:from-slate-800 hover:to-blue-900 backdrop-blur-md text-white border border-amber-400/50 rounded-2xl px-3.5 py-2.5 shadow-2xl transition-colors duration-300 cursor-grab active:cursor-grabbing no-print" title="اسحب البطاقة لأي مكان في الصفحة">
         <div class="flex items-center gap-2.5">
-            <!-- قسم الساعة والتاريخ -->
             <div onclick="handleFloatingClockClick()" class="flex items-center gap-2 cursor-pointer" title="اضغط للعودة للأعلى">
                 <span class="w-8 h-8 rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-300 flex items-center justify-center text-sm shrink-0">
                     <i class="fa-regular fa-clock"></i>
@@ -336,10 +353,8 @@
                 </div>
             </div>
 
-            <!-- فاصل رأسي -->
             <div class="h-10 w-px bg-blue-400/25 shrink-0"></div>
 
-            <!-- قسم عداد زمن الحصة المدمج -->
             <div class="flex items-center gap-1.5">
                 <button type="button" id="lessonTimerToggleBtn" onclick="toggleLessonTimer()" class="w-7 h-7 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center text-xs shadow transition shrink-0" title="تشغيل / إيقاف زمن الحصة">
                     <i id="lessonTimerPlayIcon" class="fa-solid fa-play"></i>
@@ -359,11 +374,10 @@
             </div>
         </div>
 
-        <!-- لوحة ضبط دقائق الحصة والصوت المدمجة -->
         <div id="lessonTimerSettingsPanel" class="hidden mt-2.5 pt-2.5 border-t border-blue-800/80 space-y-2">
             <div class="flex items-center justify-between gap-2 bg-blue-950/70 border border-blue-700/60 rounded-lg px-2 py-1">
                 <label class="text-[10px] font-black text-amber-300 shrink-0">نهاية الحصة عند:</label>
-                <input type="time" id="lessonTimerTargetTimeInput" value="08:40" onchange="setLessonTimerTargetClock(this.value)" class="bg-slate-900 border border-amber-400/50 rounded-md px-1.5 py-0.5 text-[11px] font-black text-amber-300 font-mono focus:outline-none focus:border-amber-300" title="اختر وقت نهاية الحصة مثل 08:40">
+                <input type="time" id="lessonTimerTargetTimeInput" value="08:40" onchange="setLessonTimerTargetClock(this.value)" class="bg-slate-900 border border-amber-400/50 rounded-md px-1.5 py-0.5 text-[11px] font-black text-amber-300 font-mono focus:outline-none focus:border-amber-300">
             </div>
 
             <div class="flex items-center justify-between gap-2">
@@ -379,11 +393,11 @@
             </div>
 
             <div class="flex items-center justify-between gap-1.5 pt-0.5">
-                <button type="button" id="lessonTimerSoundToggleBtn" onclick="toggleLessonTimerSound()" class="flex-1 bg-blue-900/90 hover:bg-blue-800 border border-blue-600/70 text-[10px] font-black py-1 px-2 rounded-lg flex items-center justify-center gap-1.5 text-amber-300 transition" title="تفعيل أو كتم صوت نهاية الدقيقة">
+                <button type="button" id="lessonTimerSoundToggleBtn" onclick="toggleLessonTimerSound()" class="flex-1 bg-blue-900/90 hover:bg-blue-800 border border-blue-600/70 text-[10px] font-black py-1 px-2 rounded-lg flex items-center justify-center gap-1.5 text-amber-300 transition">
                     <i id="lessonTimerSoundIcon" class="fa-solid fa-volume-high"></i>
                     <span id="lessonTimerSoundLabel">الصوت مفعل</span>
                 </button>
-                <button type="button" onclick="resetLessonTimer()" class="bg-rose-600/30 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-500/50 text-[10px] font-black py-1 px-2.5 rounded-lg transition" title="إعادة ضبط العداد">
+                <button type="button" onclick="resetLessonTimer()" class="bg-rose-600/30 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-500/50 text-[10px] font-black py-1 px-2.5 rounded-lg transition">
                     <i class="fa-solid fa-rotate-right"></i>
                 </button>
             </div>
@@ -679,26 +693,26 @@
         </div>
     </div>
 
-    <!-- نافذة تأكيد مخصصة بدلاً من alert / confirm -->
+    <!-- نافذة تأكيد مخصصة -->
     <div id="customConfirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 no-print">
         <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl overflow-hidden font-black">
-            <div class="bg-rose-700 text-white px-6 py-4 flex items-center justify-between">
-                <h3 class="font-black text-sm flex items-center gap-2"><i class="fas fa-exclamation-triangle text-amber-300"></i> تأكيد الإجراء</h3>
-                <button onclick="closeModal('customConfirmModal')" class="text-rose-200 hover:text-white"><i class="fas fa-times text-lg"></i></button>
-            </div>
-            <div class="p-6 space-y-4">
-                <p id="customConfirmMessage" class="text-xs text-slate-700 leading-relaxed"></p>
-                <div class="pt-2 flex justify-end gap-2">
-                    <button onclick="closeModal('customConfirmModal')" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-xs font-black">إلغاء</button>
-                    <button id="customConfirmBtn" class="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-sm">تأكيد</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div id="toast" class="fixed bottom-14 left-5 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 transform translate-y-20 opacity-0 transition-all duration-300 z-[70] text-xs font-black border border-slate-700">
+        <div id="toast" class="fixed bottom-14 left-5 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 transform translate-y-20 opacity-0 transition-all duration-300 z-[70] text-xs font-black border border-slate-700">
         <i id="toastIcon" class="fas fa-check-circle text-emerald-400 text-base"></i>
         <span id="toastMessage">تمت العملية بنجاح</span>
+    </div>
+
+    <!-- نافذة فحص محتويات السحابة -->
+    <div id="cloudInspectModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden font-black">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-black text-sm flex items-center gap-2"><i class="fas fa-database text-amber-400"></i> تقرير فحص قاعدة البيانات السحابية</h3>
+                <button onclick="closeModal('cloudInspectModal')" class="text-slate-400 hover:text-white"><i class="fas fa-times text-lg"></i></button>
+            </div>
+            <div id="cloudInspectContent" class="p-6 space-y-3 text-xs text-slate-800 max-h-[70vh] overflow-y-auto"></div>
+            <div class="bg-white px-6 py-3 border-t flex justify-end">
+                <button onclick="closeModal('cloudInspectModal')" class="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-black">إغلاق</button>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -709,12 +723,12 @@
         let customClasses = ['1/1', '1/2', '2/1', '2/2', '3/1', '3/2'];
         let activeChartInstance = null;
         let activeMainSectionIndex = 0;
+        let isCloudLoaded = false;
 
-        // دالة توحيد الحروف العربية للترتيب الهجائي الدقيق (أ إ آ -> ا ، ة -> هـ ، ى -> ي)
         function normalizeArabicForSort(str) {
             return (str || '')
                 .trim()
-                .replace(/[\u064B-\u065F\u0670]/g, '') // إزالة التشكيل
+                .replace(/[\u064B-\u065F\u0670]/g, '')
                 .replace(/[أإآٱ]/g, 'ا')
                 .replace(/ى/g, 'ي')
                 .replace(/ة/g, 'ه')
@@ -733,7 +747,7 @@
         }
 
         // ==========================================
-        // متغيرات ومنطق الساعة المتحركة ومؤقت الحصة العائم
+        // الساعة المتحركة ومؤقت الحصة
         // ==========================================
         let floatingBadgeDragged = false;
         let floatingBadgeHasCustomPos = false;
@@ -758,8 +772,9 @@
             const floatingTimeEl = document.getElementById('floatingClockTime');
             if (floatingTimeEl) floatingTimeEl.textContent = `${hoursStr}:${minutes}:${seconds} ${ampm}`;
 
-            const daysProper = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-            const dayName = daysProper[now.getDay()] || '';
+            const daysProper = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الخميس', 'الجمعة', 'السبت'];
+            const daysList = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+            const dayName = daysList[now.getDay()] || '';
             const dateStr = now.toLocaleDateString('en-CA');
             const floatingDateEl = document.getElementById('floatingClockDate');
             if (floatingDateEl) floatingDateEl.textContent = `${dayName} • ${dateStr}`;
@@ -818,21 +833,14 @@
                 }
 
                 badge.classList.add('is-dragging');
-
-                try {
-                    badge.setPointerCapture(e.pointerId);
-                } catch (err) {}
+                try { badge.setPointerCapture(e.pointerId); } catch (err) {}
             });
 
             badge.addEventListener('pointermove', (e) => {
                 if (!isPointerDown) return;
                 const dx = e.clientX - startX;
                 const dy = e.clientY - startY;
-
-                if (Math.hypot(dx, dy) > 6) {
-                    floatingBadgeDragged = true;
-                }
-
+                if (Math.hypot(dx, dy) > 6) floatingBadgeDragged = true;
                 if (!floatingBadgeDragged) return;
 
                 const margin = 10;
@@ -841,11 +849,8 @@
                 const maxLeft = Math.max(margin, window.innerWidth - width - margin);
                 const maxTop = Math.max(margin, window.innerHeight - height - margin);
 
-                const nextLeft = Math.min(Math.max(margin, origLeft + dx), maxLeft);
-                const nextTop = Math.min(Math.max(margin, origTop + dy), maxTop);
-
-                badge.style.left = `${nextLeft}px`;
-                badge.style.top = `${nextTop}px`;
+                badge.style.left = `${Math.min(Math.max(margin, origLeft + dx), maxLeft)}px`;
+                badge.style.top = `${Math.min(Math.max(margin, origTop + dy), maxTop)}px`;
             });
 
             const finishDrag = (e) => {
@@ -858,9 +863,7 @@
                     }
                 } catch (err) {}
                 if (floatingBadgeDragged) {
-                    setTimeout(() => {
-                        floatingBadgeDragged = false;
-                    }, 40);
+                    setTimeout(() => { floatingBadgeDragged = false; }, 40);
                 }
             };
 
@@ -882,22 +885,17 @@
             const [targetH, targetM] = timeStr.split(':').map((n) => parseInt(n, 10));
             const now = new Date();
             const targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), targetH, targetM, 0, 0);
-
             if (targetDate.getTime() <= now.getTime()) {
                 targetDate.setDate(targetDate.getDate() + 1);
             }
-
-            const diffSecs = Math.max(1, Math.floor((targetDate.getTime() - now.getTime()) / 1000));
-            return diffSecs;
+            return Math.max(1, Math.floor((targetDate.getTime() - now.getTime()) / 1000));
         }
 
         function setLessonTimerTargetClock(timeStr) {
             if (!timeStr) return;
             lessonTimerTargetTimeStr = timeStr;
             const inputEl = document.getElementById('lessonTimerTargetTimeInput');
-            if (inputEl && inputEl.value !== timeStr) {
-                inputEl.value = timeStr;
-            }
+            if (inputEl && inputEl.value !== timeStr) inputEl.value = timeStr;
 
             const diffSecs = computeRemainingSecondsToTargetClock(timeStr);
             if (diffSecs === null) return;
@@ -919,9 +917,7 @@
         function ensureLessonAudioContext() {
             if (!lessonAudioCtx) {
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                if (AudioCtx) {
-                    lessonAudioCtx = new AudioCtx();
-                }
+                if (AudioCtx) lessonAudioCtx = new AudioCtx();
             }
             if (lessonAudioCtx && lessonAudioCtx.state === 'suspended') {
                 lessonAudioCtx.resume().catch(() => {});
@@ -935,84 +931,40 @@
 
             try {
                 const now = lessonAudioCtx.currentTime;
-
                 if (kind === 'finish') {
-                    const bellBursts = 4;
-                    const burstStep = 0.42;
-
-                    for (let b = 0; b < bellBursts; b++) {
-                        const startT = now + b * burstStep;
-                        const bellFreqs = [880, 1318.5, 1760, 2637];
-
-                        bellFreqs.forEach((freq, fIdx) => {
+                    for (let b = 0; b < 4; b++) {
+                        const startT = now + b * 0.42;
+                        [880, 1318.5, 1760, 2637].forEach((freq, fIdx) => {
                             const osc = lessonAudioCtx.createOscillator();
                             const gain = lessonAudioCtx.createGain();
-
                             osc.type = fIdx % 2 === 0 ? 'triangle' : 'sine';
                             osc.frequency.setValueAtTime(freq, startT);
-                            osc.frequency.linearRampToValueAtTime(freq * 1.015, startT + 0.08);
-                            osc.frequency.linearRampToValueAtTime(freq * 0.99, startT + 0.18);
-
                             const peakGain = fIdx === 0 ? 0.34 : (0.22 / (fIdx + 1));
                             gain.gain.setValueAtTime(0.001, startT);
                             gain.gain.exponentialRampToValueAtTime(peakGain, startT + 0.015);
                             gain.gain.exponentialRampToValueAtTime(0.0001, startT + 0.36);
-
                             osc.connect(gain);
                             gain.connect(lessonAudioCtx.destination);
-
                             osc.start(startT);
                             osc.stop(startT + 0.38);
                         });
                     }
                     return;
                 }
-
-                if (kind === 'last_minute') {
-                    const alertNotes = [
-                        { freq: 783.99, offset: 0.0, dur: 0.16, gain: 0.24 },
-                        { freq: 1046.5, offset: 0.18, dur: 0.16, gain: 0.25 },
-                        { freq: 783.99, offset: 0.38, dur: 0.16, gain: 0.24 },
-                        { freq: 1046.5, offset: 0.56, dur: 0.26, gain: 0.28 }
-                    ];
-
-                    alertNotes.forEach((n) => {
-                        const osc = lessonAudioCtx.createOscillator();
-                        const gain = lessonAudioCtx.createGain();
-                        osc.type = 'triangle';
-                        osc.frequency.setValueAtTime(n.freq, now + n.offset);
-
-                        gain.gain.setValueAtTime(0.001, now + n.offset);
-                        gain.gain.exponentialRampToValueAtTime(n.gain, now + n.offset + 0.02);
-                        gain.gain.exponentialRampToValueAtTime(0.0001, now + n.offset + n.dur);
-
-                        osc.connect(gain);
-                        gain.connect(lessonAudioCtx.destination);
-                        osc.start(now + n.offset);
-                        osc.stop(now + n.offset + n.dur + 0.02);
-                    });
-                    return;
-                }
-
-                const notes = [659.25, 880];
-                notes.forEach((freq, idx) => {
+                [659.25, 880].forEach((freq, idx) => {
                     const osc = lessonAudioCtx.createOscillator();
                     const gain = lessonAudioCtx.createGain();
                     osc.type = 'sine';
                     osc.frequency.setValueAtTime(freq, now + idx * 0.14);
-
                     gain.gain.setValueAtTime(0.001, now + idx * 0.14);
                     gain.gain.exponentialRampToValueAtTime(0.16, now + idx * 0.14 + 0.03);
                     gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.28);
-
                     osc.connect(gain);
                     gain.connect(lessonAudioCtx.destination);
                     osc.start(now + idx * 0.14);
                     osc.stop(now + idx * 0.14 + 0.3);
                 });
-            } catch (err) {
-                console.warn('Timer audio warning:', err);
-            }
+            } catch (err) {}
         }
 
         function triggerTimerPulseEffect(durationMs = 3000) {
@@ -1033,7 +985,6 @@
             const toggleBtn = document.getElementById('lessonTimerToggleBtn');
             const playIcon = document.getElementById('lessonTimerPlayIcon');
             const container = document.getElementById('floatingClockBadge');
-
             if (!displayEl) return;
 
             const mins = Math.floor(lessonTimerRemainingSeconds / 60);
@@ -1044,7 +995,6 @@
                 playIcon.className = 'fa-solid fa-pause';
                 toggleBtn.className = 'w-7 h-7 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 flex items-center justify-center text-xs shadow transition shrink-0';
                 pulseDotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 timer-active-beat';
-
                 if (lessonTimerRemainingSeconds <= 60 && lessonTimerRemainingSeconds > 0) {
                     statusTextEl.textContent = 'الدقيقة الأخيرة!';
                     statusTextEl.className = 'text-[9px] font-black text-rose-300';
@@ -1060,7 +1010,6 @@
                 playIcon.className = 'fa-solid fa-play';
                 toggleBtn.className = 'w-7 h-7 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center text-xs shadow transition shrink-0';
                 pulseDotEl.className = 'w-1.5 h-1.5 rounded-full bg-slate-400';
-
                 if (lessonTimerRemainingSeconds === 0) {
                     statusTextEl.textContent = 'انتهت الحصة';
                     statusTextEl.className = 'text-[9px] font-black text-rose-400';
@@ -1076,7 +1025,6 @@
 
         function toggleLessonTimer() {
             ensureLessonAudioContext();
-
             if (isLessonTimerRunning) {
                 clearInterval(lessonTimerInterval);
                 lessonTimerInterval = null;
@@ -1085,7 +1033,6 @@
                 showToast('تم إيقاف عدّاد الحصة مؤقتاً', 'success');
                 return;
             }
-
             if (lessonTimerTargetTimeStr) {
                 const freshDiff = computeRemainingSecondsToTargetClock(lessonTimerTargetTimeStr);
                 if (freshDiff !== null) {
@@ -1095,7 +1042,6 @@
             } else if (lessonTimerRemainingSeconds <= 0) {
                 lessonTimerRemainingSeconds = lessonTimerTotalSeconds;
             }
-
             isLessonTimerRunning = true;
             updateLessonTimerUI();
             showToast('بدأ العدّاد التنازلي لزمن الحصة ⏱️', 'success');
@@ -1103,7 +1049,6 @@
             lessonTimerInterval = setInterval(() => {
                 if (lessonTimerRemainingSeconds > 0) {
                     lessonTimerRemainingSeconds -= 1;
-
                     if (lessonTimerRemainingSeconds === 0) {
                         clearInterval(lessonTimerInterval);
                         lessonTimerInterval = null;
@@ -1114,19 +1059,12 @@
                         showToast('🔔 انتهى زمن الحصة! دقّ جرس النهاية', 'error');
                         return;
                     }
-
                     if (lessonTimerRemainingSeconds % 60 === 0) {
                         const remMins = Math.floor(lessonTimerRemainingSeconds / 60);
                         triggerTimerPulseEffect(3500);
-                        if (remMins === 1) {
-                            playLessonTimerTone('last_minute');
-                            showToast('🚨 تنبيه: وصلنا إلى الدقيقة الأخيرة من الحصة!', 'error');
-                        } else {
-                            playLessonTimerTone('minute');
-                            showToast(`🔔 انتهت دقيقة • متبقي ${remMins} دقيقة على نهاية الحصة`, 'success');
-                        }
+                        playLessonTimerTone('minute');
+                        showToast(`🔔 انتهت دقيقة • متبقي ${remMins} دقيقة على نهاية الحصة`, 'success');
                     }
-
                     updateLessonTimerUI();
                 }
             }, 1000);
@@ -1137,7 +1075,6 @@
             lessonTimerTargetTimeStr = '';
             const inputEl = document.getElementById('lessonTimerMinutesInput');
             if (inputEl) inputEl.value = mins;
-
             if (isLessonTimerRunning) {
                 clearInterval(lessonTimerInterval);
                 lessonTimerInterval = null;
@@ -1173,20 +1110,7 @@
         function toggleLessonTimerSettings() {
             const panel = document.getElementById('lessonTimerSettingsPanel');
             if (!panel) return;
-            const willOpen = panel.classList.contains('hidden');
             panel.classList.toggle('hidden');
-            if (willOpen && !lessonTimerTargetTimeStr) {
-                const timeInput = document.getElementById('lessonTimerTargetTimeInput');
-                if (timeInput && timeInput.value && !isLessonTimerRunning) {
-                    const previewDiff = computeRemainingSecondsToTargetClock(timeInput.value);
-                    if (previewDiff !== null) {
-                        lessonTimerTargetTimeStr = timeInput.value;
-                        lessonTimerTotalSeconds = previewDiff;
-                        lessonTimerRemainingSeconds = previewDiff;
-                        updateLessonTimerUI();
-                    }
-                }
-            }
             clampFloatingBadgeToViewport();
         }
 
@@ -1204,9 +1128,7 @@
                 if (labelEl) labelEl.textContent = 'الصوت مكتوم';
             }
         }
-        // ==========================================
 
-        // إعدادات التحكم في أوقات دخول الطلاب والإيقاف
         let accessSettings = {
             portalEnabled: true,
             timeWindowEnabled: false,
@@ -1320,6 +1242,21 @@
             measurementId: "G-M0BB8TTD91"
         };
 
+        function updateCloudStatusBadge(state, text) {
+            const el = document.getElementById('cloudConnectionStatus');
+            if (!el) return;
+            if (state === 'connected') {
+                el.className = "px-3.5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-black flex items-center gap-2";
+                el.innerHTML = `<i class="fas fa-cloud-check text-emerald-400"></i> <span>${text}</span>`;
+            } else if (state === 'warning') {
+                el.className = "px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-black flex items-center gap-2";
+                el.innerHTML = `<i class="fas fa-exclamation-triangle text-amber-300"></i> <span>${text}</span>`;
+            } else {
+                el.className = "px-3.5 py-2 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs font-black flex items-center gap-2";
+                el.innerHTML = `<i class="fas fa-times-circle text-rose-400"></i> <span>${text}</span>`;
+            }
+        }
+
         try {
             if (!firebase.apps.length) {
                 firebase.initializeApp(firebaseConfig);
@@ -1333,6 +1270,7 @@
             });
         } catch(e) {
             console.warn("Firebase warning:", e);
+            updateCloudStatusBadge('error', 'خطأ في تهيئة السحابة');
         }
 
         window.addEventListener('DOMContentLoaded', () => {
@@ -1371,48 +1309,157 @@
                 });
                 allowedStudentsCache.sort((a, b) => compareArabicNames(a.name, b.name));
                 filterAllowedStudents('');
+            }, err => {
+                console.warn("allowed_students listener:", err);
             });
 
             db.collection("app_data").doc("main_state").onSnapshot(doc => {
+                isCloudLoaded = true;
                 if (doc.exists) {
                     const data = doc.data();
-                    if (data.students) students = sortStudentsAlphabetically(data.students);
+                    if (Array.isArray(data.students)) students = sortStudentsAlphabetically(data.students);
                     if (data.classes && data.classes.length > 0) customClasses = data.classes;
                     if (data.sectionsConfig && data.sectionsConfig.length > 0) twoRowsSectionsConfig = data.sectionsConfig;
                     if (data.accessSettings) {
                         accessSettings = Object.assign({}, accessSettings, data.accessSettings);
                     }
                     
+                    updateCloudStatusBadge('connected', `متصل بالسحابة (${students.length} طالب)`);
                     populateClassOptions();
                     renderSectionTabs();
                     renderAccessStatusBanner();
                     renderTable();
                     checkUrlReportParam(); 
                 } else {
-                    saveAllToCloud();
+                    // حماية مهمة: لا نقوم بالكتابة الفارغة التلقائية أبداً عند عدم وجود المستند
+                    updateCloudStatusBadge('warning', 'السحابة الرئيسية فارغة حالياً');
                     populateClassOptions();
                     renderSectionTabs();
                     renderAccessStatusBanner();
                     renderTable();
                 }
             }, err => {
-                db.collection("app_data").doc("main_state").get().then(d => {
-                    if (d.exists) {
-                        const data = d.data();
-                        if (data.students) students = sortStudentsAlphabetically(data.students);
-                        if (data.classes && data.classes.length > 0) customClasses = data.classes;
-                        if (data.sectionsConfig && data.sectionsConfig.length > 0) twoRowsSectionsConfig = data.sectionsConfig;
-                        if (data.accessSettings) {
-                            accessSettings = Object.assign({}, accessSettings, data.accessSettings);
-                        }
-                    }
-                    populateClassOptions();
-                    renderSectionTabs();
-                    renderAccessStatusBanner();
-                    renderTable();
-                    checkUrlReportParam();
-                });
+                console.error("Firestore read error:", err);
+                updateCloudStatusBadge('error', 'تعذرت قراءة السحابة');
+                populateClassOptions();
+                renderSectionTabs();
+                renderAccessStatusBanner();
+                renderTable();
             });
+        }
+
+        async function restoreFromCloudBackup() {
+            if (!db) return;
+            try {
+                const backupDoc = await db.collection("app_data").doc("backup_state").get();
+                if (backupDoc.exists && Array.isArray(backupDoc.data().students) && backupDoc.data().students.length > 0) {
+                    const data = backupDoc.data();
+                    showCustomConfirm(`تم العثور على نسخة احتياطية سحابية تحتوي على (${data.students.length}) طالب بتاريخ (${data.updatedAt || 'غير محدد'}). هل تريد استعادتها الآن؟`, async () => {
+                        students = sortStudentsAlphabetically(data.students);
+                        if (data.classes) customClasses = data.classes;
+                        if (data.sectionsConfig) twoRowsSectionsConfig = data.sectionsConfig;
+                        if (data.accessSettings) accessSettings = Object.assign({}, accessSettings, data.accessSettings);
+                        populateClassOptions();
+                        renderSectionTabs();
+                        renderTable();
+                        await saveAllToCloud(true);
+                        showToast("تمت استعادة النسخة الاحتياطية السحابية بنجاح! 🎉", "success");
+                    });
+                } else {
+                    showToast("لا توجد نسخة احتياطية سحابية (backup_state) محفوظة بعد. يمكنك سحب طلابك من زر (سحب طلاب السحابة).", "error");
+                }
+            } catch (e) {
+                console.error(e);
+                showToast("حدث خطأ أثناء البحث عن النسخة الاحتياطية.", "error");
+            }
+        }
+
+        async function inspectCloudData() {
+            if (!db) {
+                showToast("غير متصل بالسحابة حالياً.", "error");
+                return;
+            }
+            const contentEl = document.getElementById('cloudInspectContent');
+            contentEl.innerHTML = '<div class="text-center p-4"><i class="fas fa-spinner fa-spin"></i> جاري فحص جميع المستندات في السحابة...</div>';
+            document.getElementById('cloudInspectModal').classList.remove('hidden');
+
+            try {
+                let html = '';
+                const appDataSnap = await db.collection("app_data").get();
+                html += `<div class="p-3 bg-blue-50 border border-blue-200 rounded-xl space-y-1.5">
+                            <div class="text-blue-900 font-black">📁 مجموعة البيانات الرئيسية (app_data): ${appDataSnap.size} مستند</div>`;
+                if (appDataSnap.empty) {
+                    html += `<div class="text-rose-600">لا توجد مستندات في app_data.</div>`;
+                } else {
+                    appDataSnap.forEach(doc => {
+                        const d = doc.data();
+                        const stCount = Array.isArray(d.students) ? d.students.length : 0;
+                        const withScores = Array.isArray(d.students) ? d.students.filter(s => s.scores && Object.keys(s.scores).length > 0).length : 0;
+                        html += `<div class="p-2 bg-white rounded-lg border border-blue-100">
+                                    <div>المستند: <span class="font-mono text-indigo-700">${doc.id}</span></div>
+                                    <div>عدد الطلاب: <span class="text-emerald-700">${stCount}</span> | طلاب لديهم درجات مرصودة: <span class="text-amber-700">${withScores}</span></div>
+                                    <div class="text-[10px] text-slate-500">آخر تحديث: ${d.updatedAt || 'غير معروف'}</div>
+                                 </div>`;
+                    });
+                }
+                html += `</div>`;
+
+                const allowedSnap = await db.collection("allowed_students").get();
+                html += `<div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl space-y-1">
+                            <div class="text-emerald-900 font-black">👥 قائمة الطلاب المسجلين (allowed_students): ${allowedSnap.size} طالب</div>
+                            <div class="text-[11px] text-slate-600">${allowedSnap.size > 0 ? 'الأسماء والإيميلات محفوظة ويمكنك سحبها فوراً.' : 'القائمة فارغة.'}</div>
+                         </div>`;
+
+                contentEl.innerHTML = html;
+            } catch (err) {
+                contentEl.innerHTML = `<div class="p-3 bg-rose-50 text-rose-700 rounded-xl">حدث خطأ أثناء الفحص: ${err.message}</div>`;
+            }
+        }
+
+        function exportLocalBackupJSON() {
+            const payload = {
+                exportedAt: new Date().toISOString(),
+                students: students,
+                classes: customClasses,
+                sectionsConfig: twoRowsSectionsConfig,
+                accessSettings: accessSettings
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `backup_grades_${new Date().toLocaleDateString('en-CA')}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast("تم تنزيل ملف النسخة الاحتياطية على جهازك بنجاح! 💾", "success");
+        }
+
+        function importLocalBackupJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (Array.isArray(parsed.students)) {
+                        students = sortStudentsAlphabetically(parsed.students);
+                        if (Array.isArray(parsed.classes) && parsed.classes.length > 0) customClasses = parsed.classes;
+                        if (Array.isArray(parsed.sectionsConfig) && parsed.sectionsConfig.length > 0) twoRowsSectionsConfig = parsed.sectionsConfig;
+                        if (parsed.accessSettings) accessSettings = Object.assign({}, accessSettings, parsed.accessSettings);
+                        populateClassOptions();
+                        renderSectionTabs();
+                        renderTable();
+                        await saveAllToCloud(true);
+                        showToast(`تم استيراد (${students.length}) طالب وحفظهم في السحابة بنجاح! 🎉`, "success");
+                    } else {
+                        showToast("ملف النسخة الاحتياطية غير صالح.", "error");
+                    }
+                } catch (err) {
+                    showToast("تعذر قراءة الملف.", "error");
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
         }
 
         function checkStudentAccess(student) {
@@ -1694,39 +1741,31 @@
                                 document.getElementById('directStudentReportView').classList.remove('hidden');
                             }
                         }
-                    }).catch(err => {
-                        console.error(err);
-                    });
+                    }).catch(err => console.error(err));
                 }
             } else if (hash.startsWith('#class-report=')) {
                 const targetClass = decodeURIComponent(hash.replace('#class-report=', '')).trim();
                 hasOpenedReportFromUrl = true;
-
                 if (students.length === 0 && db) {
                     db.collection("app_data").doc("main_state").get().then(doc => {
                         if (doc.exists && doc.data().students) {
                             students = sortStudentsAlphabetically(doc.data().students);
                             renderDirectClassReport(targetClass);
                         }
-                    }).catch(err => {
-                        console.error(err);
-                    });
+                    }).catch(err => console.error(err));
                 } else {
                     renderDirectClassReport(targetClass);
                 }
             } else if (hash.startsWith('#chart-report=')) {
                 const targetClass = decodeURIComponent(hash.replace('#chart-report=', '')).trim();
                 hasOpenedReportFromUrl = true;
-
                 if (students.length === 0 && db) {
                     db.collection("app_data").doc("main_state").get().then(doc => {
                         if (doc.exists && doc.data().students) {
                             students = sortStudentsAlphabetically(doc.data().students);
                             renderDirectChartReport(targetClass);
                         }
-                    }).catch(err => {
-                        console.error(err);
-                    });
+                    }).catch(err => console.error(err));
                 } else {
                     renderDirectChartReport(targetClass);
                 }
@@ -1905,7 +1944,6 @@
             document.getElementById('globalBackToPlatformBtn').classList.remove('hidden');
 
             document.getElementById('classReportBadge').innerText = `الفصل: ${className}`;
-            
             const classStudents = sortStudentsAlphabetically(students.filter(s => (s.className || '1/1') === className));
 
             let html = `
@@ -2012,9 +2050,7 @@
 
         function renderDirectStudentReportFromClass(email) {
             let std = students.find(s => s.email.toLowerCase() === email.toLowerCase());
-            if (std) {
-                renderDirectStudentReport(std);
-            }
+            if (std) renderDirectStudentReport(std);
         }
 
         function renderDirectChartReport(className) {
@@ -2027,7 +2063,6 @@
             document.getElementById('chartReportBadge').innerText = `الفصل: ${className}`;
 
             const classStudents = sortStudentsAlphabetically(students.filter(s => (s.className || '1/1') === className));
-
             let levels = { excellent: [], veryGood: [], good: [], pass: [], fail: [] };
 
             classStudents.forEach(st => {
@@ -2058,27 +2093,22 @@
                     </div>
                     <div class="md:col-span-2 space-y-2">
                         <h4 class="font-black text-xs text-slate-700 mb-3 border-b pb-1">📊 توزيع الطلاب حسب المستويات والألوان:</h4>
-                        
                         <div class="flex items-center justify-between p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl">
                             <span class="text-xs font-black text-emerald-900 flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-emerald-500"></span> ممتاز (90% - 100%)</span>
                             <span class="text-xs font-black text-emerald-800 bg-white px-3 py-0.5 rounded-lg border border-emerald-200">${levels.excellent.length} طالب</span>
                         </div>
-
                         <div class="flex items-center justify-between p-2.5 bg-blue-50 border border-blue-200 rounded-xl">
                             <span class="text-xs font-black text-blue-900 flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-blue-500"></span> جيد جداً (80% - 89%)</span>
                             <span class="text-xs font-black text-blue-800 bg-white px-3 py-0.5 rounded-lg border border-blue-200">${levels.veryGood.length} طالب</span>
                         </div>
-
                         <div class="flex items-center justify-between p-2.5 bg-amber-50 border border-amber-200 rounded-xl">
                             <span class="text-xs font-black text-amber-900 flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-500"></span> جيد (70% - 79%)</span>
                             <span class="text-xs font-black text-amber-800 bg-white px-3 py-0.5 rounded-lg border border-amber-200">${levels.good.length} طالب</span>
                         </div>
-
                         <div class="flex items-center justify-between p-2.5 bg-orange-50 border border-orange-200 rounded-xl">
                             <span class="text-xs font-black text-orange-900 flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-orange-500"></span> مقبول (60% - 69%)</span>
                             <span class="text-xs font-black text-orange-800 bg-white px-3 py-0.5 rounded-lg border border-orange-200">${levels.pass.length} طالب</span>
                         </div>
-
                         <div class="flex items-center justify-between p-2.5 bg-rose-50 border border-rose-200 rounded-xl">
                             <span class="text-xs font-black text-rose-900 flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-rose-500"></span> ضعيف / يحتاج متابعة (&lt; 60%)</span>
                             <span class="text-xs font-black text-rose-800 bg-white px-3 py-0.5 rounded-lg border border-rose-200">${levels.fail.length} طالب</span>
@@ -2088,7 +2118,6 @@
 
                 <div class="space-y-4 font-black">
                     <h3 class="font-black text-sm text-slate-800 flex items-center gap-2"><i class="fas fa-list-ol text-purple-600"></i> قائمة طلاب الفصل مرتبين حسب المستوى:</h3>
-                    
                     ${renderLevelGroup('🌟 الطلاب المتميزون (ممتاز)', levels.excellent, 'border-emerald-200 bg-emerald-500/10 text-emerald-900', 'bg-emerald-500 text-white')}
                     ${renderLevelGroup('✨ الطلاب المتفوقون (جيد جداً)', levels.veryGood, 'border-blue-200 bg-blue-500/10 text-blue-900', 'bg-blue-500 text-white')}
                     ${renderLevelGroup('👍 مستوى (جيد)', levels.good, 'border-amber-200 bg-amber-500/10 text-amber-900', 'bg-amber-500 text-white')}
@@ -2158,15 +2187,11 @@
             const title = document.getElementById('reportModalTitle');
 
             let html = '';
-            customClasses.forEach(c => {
-                html += `<option value="${c}">${c}</option>`;
-            });
+            customClasses.forEach(c => { html += `<option value="${c}">${c}</option>`; });
             select.innerHTML = html;
 
             const currentFilter = document.getElementById('classFilter').value;
-            if (currentFilter && currentFilter !== 'all') {
-                select.value = currentFilter;
-            }
+            if (currentFilter && currentFilter !== 'all') select.value = currentFilter;
 
             if (mode === 'table') {
                 title.innerHTML = '<i class="fas fa-table text-amber-400"></i> كشف الفصل الشامل التفصيلي';
@@ -2386,19 +2411,14 @@
             const dropdowns = ['studentsDropdown', 'settingsDropdown', 'deleteDropdown', 'reportsDropdown'];
             dropdowns.forEach(id => {
                 const el = document.getElementById(id);
-                if (id === dropdownId) {
-                    el.classList.toggle('hidden');
-                } else {
-                    el.classList.add('hidden');
-                }
+                if (id === dropdownId) el.classList.toggle('hidden');
+                else el.classList.add('hidden');
             });
         }
 
         function closeAllDropdowns(event) {
             const dropdowns = ['studentsDropdown', 'settingsDropdown', 'deleteDropdown', 'reportsDropdown'];
-            dropdowns.forEach(id => {
-                document.getElementById(id).classList.add('hidden');
-            });
+            dropdowns.forEach(id => document.getElementById(id).classList.add('hidden'));
             const resList = document.getElementById('searchResultsList');
             if (resList) resList.classList.add('hidden');
         }
@@ -2439,18 +2459,15 @@
         function filterAllowedStudents(term) {
             const resList = document.getElementById('searchResultsList');
             if (!resList) return;
-            
             const cleanTerm = (term || '').trim().toLowerCase();
             if (!cleanTerm) {
                 resList.classList.add('hidden');
                 return;
             }
-
             const filtered = allowedStudentsCache.filter(st => 
                 (st.name && st.name.toLowerCase().includes(cleanTerm)) || 
                 (st.email && st.email.toLowerCase().includes(cleanTerm))
             );
-
             if (filtered.length === 0) {
                 resList.innerHTML = '<div class="p-3 text-center text-xs text-slate-400 font-black">لا توجد نتائج مطابقة في السحابة</div>';
             } else {
@@ -2472,13 +2489,12 @@
                 showToast("جاري الاتصال بالسحابة...", "error");
                 return;
             }
-
             try {
                 const snap = await db.collection("allowed_students").get();
                 let addedCount = 0;
 
                 if (snap.empty) {
-                    showToast("قائمة السحابة فارغة حالياً.", "error");
+                    showToast("قائمة السحابة (allowed_students) فارغة حالياً.", "error");
                     return;
                 }
 
@@ -2500,7 +2516,7 @@
                     }
                 });
 
-                await saveAllToCloud();
+                await saveAllToCloud(true);
                 populateClassOptions();
                 renderTable();
 
@@ -2616,7 +2632,7 @@
                                     value="${scoreVal}" 
                                     placeholder="-"
                                     onchange="updateStudentScore('${st.id}', '${slot.id}', this.value, ${slotMax})" 
-                                    class="w-full text-center py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-900 focus:outline-none focus:border-blue-600 transition" title="الحد الأقصى: ${slotMax} (اتركه فارغاً لعدم احتسابه في القسمة)">
+                                    class="w-full text-center py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-900 focus:outline-none focus:border-blue-600 transition" title="الحد الأقصى: ${slotMax}">
                                 <div class="text-[9px] text-slate-400 font-black tracking-tighter">من ${slotMax}</div>
                             </div>
                         `;
@@ -2653,7 +2669,7 @@
             if (numericVal < 0) numericVal = 0;
             
             if (numericVal > maxVal) {
-                showToast(`عذراً، الدرجة (${numericVal}) أكبر من المسموح (الحد الأقصى لهذه المحاولة: ${maxVal})! ⚠️`, "error");
+                showToast(`عذراً، الدرجة (${numericVal}) أكبر من المسموح (الحد الأقصى: ${maxVal})! ⚠️`, "error");
                 delete std.scores[slotId]; 
                 renderTable();
                 return;
@@ -2667,6 +2683,7 @@
         function populateClassOptions() {
             const classFilter = document.getElementById('classFilter');
             const stdClassSelect = document.getElementById('stdClassSelect');
+            const currentFilter = classFilter ? classFilter.value : 'all';
             
             let classOptionsHTML = '<option value="all">كل الفصول</option>';
             let modalSelectHTML = '';
@@ -2676,7 +2693,12 @@
                 modalSelectHTML += `<option value="${c}">${c}</option>`;
             });
 
-            if (classFilter) classFilter.innerHTML = classOptionsHTML;
+            if (classFilter) {
+                classFilter.innerHTML = classOptionsHTML;
+                if (currentFilter && (currentFilter === 'all' || customClasses.includes(currentFilter))) {
+                    classFilter.value = currentFilter;
+                }
+            }
             if (stdClassSelect) stdClassSelect.innerHTML = modalSelectHTML;
         }
 
@@ -2689,17 +2711,25 @@
             showCustomConfirm(`هل أنت متأكد من حذف جميع طلاب الفصل (${classFilterVal})؟`, async () => {
                 students = students.filter(s => s.className !== classFilterVal);
                 renderTable();
-                await saveAllToCloud();
+                await saveAllToCloud(true);
                 showToast(`تم حذف طلاب الفصل ${classFilterVal} بنجاح.`, "success");
             });
         }
 
         async function deleteAllStudentsConfirm() {
-            showCustomConfirm("تحذير تدميري: هل أنت متأكد من حذف جميع الطلاب نهائياً؟", async () => {
+            showCustomConfirm("تحذير: هل أنت متأكد من حذف جميع الطلاب من القائمة الرئيسية؟ (ستبقى النسخة الاحتياطية في السحابة ما لم تحفظ فوقها)", async () => {
                 students = [];
                 renderTable();
-                await saveAllToCloud();
-                showToast("تم تصفية وحذف كافة الطلاب.", "success");
+                if (db) {
+                    await db.collection("app_data").doc("main_state").set({
+                        students: [],
+                        classes: customClasses,
+                        sectionsConfig: twoRowsSectionsConfig,
+                        accessSettings: accessSettings,
+                        updatedAt: new Date().toLocaleString('ar-SA')
+                    });
+                }
+                showToast("تم تفريغ القائمة الرئيسية.", "success");
             });
         }
 
@@ -2774,14 +2804,14 @@
             students = sortStudentsAlphabetically(students);
             renderTable();
             closeModal('addStudentModal');
-            await saveAllToCloud();
+            await saveAllToCloud(true);
         }
 
         async function deleteStudent(stdId) {
             showCustomConfirm("هل أنت متأكد من حذف هذا الطالب؟", async () => {
                 students = students.filter(s => s.id !== stdId);
                 renderTable();
-                await saveAllToCloud();
+                await saveAllToCloud(true);
                 showToast("تم حذف الطالب.", "success");
             });
         }
@@ -2868,7 +2898,7 @@
             students = sortStudentsAlphabetically(students);
             renderTable();
             closeModal('bulkImportModal');
-            await saveAllToCloud();
+            await saveAllToCloud(true);
             showToast(`تمت معالجة وإضافة ${count} طالب للسحابة بنجاح!`, "success");
         }
 
@@ -2968,18 +2998,28 @@
             copyToClipboardFallback(msg, "تم نسخ التقرير للحافظة! 📋");
         }
 
-        async function saveAllToCloud() {
+        async function saveAllToCloud(forceSave = false) {
             if (!db) return;
+            if (!isCloudLoaded && !forceSave) {
+                showToast("انتظر اكتمال تحميل السحابة قبل الحفظ لحماية البيانات.", "error");
+                return;
+            }
             students = sortStudentsAlphabetically(students);
+            const payload = {
+                students: students,
+                classes: customClasses,
+                sectionsConfig: twoRowsSectionsConfig,
+                accessSettings: accessSettings,
+                updatedAt: new Date().toLocaleString('ar-SA')
+            };
             try {
-                await db.collection("app_data").doc("main_state").set({
-                    students: students,
-                    classes: customClasses,
-                    sectionsConfig: twoRowsSectionsConfig,
-                    accessSettings: accessSettings,
-                    updatedAt: new Date().toLocaleString('ar-SA')
-                });
-                showToast("تم حفظ صفوف الأقسام والدرجات وإعدادات الدخول بالسحابة بنجاح! 💾", "success");
+                await db.collection("app_data").doc("main_state").set(payload);
+                // حفظ نسخة احتياطية تلقائية طالما توجد بيانات طلاب
+                if (students.length > 0) {
+                    await db.collection("app_data").doc("backup_state").set(payload);
+                }
+                updateCloudStatusBadge('connected', `متصل بالسحابة (${students.length} طالب)`);
+                showToast("تم حفظ البيانات ونسخة احتياطية بالسحابة بنجاح! 💾", "success");
             } catch(e) {
                 console.error("Cloud save error:", e);
                 showToast("تعذرت المزامنة بالسحابة.", "error");
@@ -3019,14 +3059,10 @@
         function copyClassStudentsNamesAndEmails() {
             const select = document.getElementById('copyNamesClassSelect');
             let html = '';
-            customClasses.forEach(c => {
-                html += `<option value="${c}">${c}</option>`;
-            });
+            customClasses.forEach(c => { html += `<option value="${c}">${c}</option>`; });
             select.innerHTML = html;
             const currentFilter = document.getElementById('classFilter').value;
-            if (currentFilter && currentFilter !== 'all') {
-                select.value = currentFilter;
-            }
+            if (currentFilter && currentFilter !== 'all') select.value = currentFilter;
             document.getElementById('classNamesModal').classList.remove('hidden');
         }
 
@@ -3041,24 +3077,17 @@
             }
 
             let textOutput = "";
-            classStudents.forEach(st => {
-                textOutput += `${st.name}\n${st.email}\n`;
-            });
-
-            copyToClipboardFallback(textOutput, `تم نسخ أسماء وإيميلات طلاب الفصل (${className}) بنجاح جاهزة للصق في الرفع الجماعي! 📋`);
+            classStudents.forEach(st => { textOutput += `${st.name}\n${st.email}\n`; });
+            copyToClipboardFallback(textOutput, `تم نسخ أسماء وإيميلات طلاب الفصل (${className}) بنجاح! 📋`);
         }
 
         function copyClassStudentsReportsLinks() {
             const select = document.getElementById('copyLinksClassSelect');
             let html = '';
-            customClasses.forEach(c => {
-                html += `<option value="${c}">${c}</option>`;
-            });
+            customClasses.forEach(c => { html += `<option value="${c}">${c}</option>`; });
             select.innerHTML = html;
             const currentFilter = document.getElementById('classFilter').value;
-            if (currentFilter && currentFilter !== 'all') {
-                select.value = currentFilter;
-            }
+            if (currentFilter && currentFilter !== 'all') select.value = currentFilter;
             document.getElementById('classLinksModal').classList.remove('hidden');
         }
 
@@ -3074,12 +3103,10 @@
 
             const baseUrl = window.location.href.split('#')[0];
             let textOutput = `🔗 روابط تقارير طلاب الفصل (${className}) - د / سامي محمد العمر\n-----------------------------------\n`;
-            
             classStudents.forEach((st, idx) => {
                 const reportUrl = `${baseUrl}#report=${encodeURIComponent(st.email.trim())}`;
                 textOutput += `${idx + 1}. ${st.name}: ${reportUrl}\n`;
             });
-
             copyToClipboardFallback(textOutput, `تم نسخ روابط تقارير جميع طلاب الفصل (${className}) بنجاح! 📋`);
         }
     </script>
