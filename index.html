@@ -197,12 +197,12 @@
                             <button onclick="inspectCloudData()" class="w-full text-right px-4 py-2 text-xs font-black text-purple-800 hover:bg-purple-50 flex items-center gap-2">
                                 <i class="fas fa-search-plus text-purple-600"></i> فحص محتويات السحابة بالكامل
                             </button>
-                            <button onclick="exportLocalBackupJSON()" class="w-full text-right px-4 py-2 text-xs font-black text-emerald-800 hover:bg-emerald-50 flex items-center gap-2">
-                                <i class="fas fa-download text-emerald-600"></i> تنزيل نسخة احتياطية على جهازي
+                            <button onclick="exportFullCloudBackupJSON()" class="w-full text-right px-4 py-2 text-xs font-black text-emerald-800 hover:bg-emerald-50 flex items-center gap-2">
+                                <i class="fas fa-cloud-download-alt text-emerald-600"></i> تصدير نسخة السحابة الكاملة (JSON)
                             </button>
                             <label class="w-full text-right px-4 py-2 text-xs font-black text-blue-800 hover:bg-blue-50 flex items-center gap-2 cursor-pointer">
-                                <i class="fas fa-upload text-blue-600"></i> استيراد نسخة احتياطية من ملف
-                                <input type="file" accept=".json" onchange="importLocalBackupJSON(event)" class="hidden">
+                                <i class="fas fa-cloud-upload-alt text-blue-600"></i> توريد واستعادة السحابة الكاملة
+                                <input type="file" accept=".json" onchange="importFullCloudBackupJSON(event)" class="hidden">
                             </label>
                         </div>
                     </div>
@@ -263,6 +263,17 @@
                     <button onclick="saveAllToCloud(true)" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center gap-1.5 transition shadow-sm">
                         <i class="fas fa-cloud-upload-alt"></i> حفظ السحابة
                     </button>
+
+                    <!-- أيقونة وزر النسخ الاحتياطي الشامل المباشر -->
+                    <button onclick="exportFullCloudBackupJSON()" class="px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-black flex items-center gap-1.5 transition shadow-sm border border-teal-500" title="حفظ نسخة احتياطية كاملة للسحابة كملف على جهازك">
+                        <i class="fas fa-file-export text-amber-300"></i> نسخ احتياطي شامل
+                    </button>
+
+                    <!-- زر استعادة النسخة الاحتياطية من الجهاز -->
+                    <label class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-amber-300 rounded-xl text-xs font-black flex items-center gap-1.5 transition shadow-sm cursor-pointer border border-slate-700" title="استعادة ورفع ملف النسخة الاحتياطية إلى السحابة">
+                        <i class="fas fa-file-import"></i> استعادة ملف
+                        <input type="file" accept=".json" onchange="importFullCloudBackupJSON(event)" class="hidden">
+                    </label>
                 </div>
             </div>
 
@@ -696,7 +707,21 @@
     <!-- نافذة تأكيد مخصصة -->
     <div id="customConfirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 no-print">
         <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl overflow-hidden font-black">
-        <div id="toast" class="fixed bottom-14 left-5 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 transform translate-y-20 opacity-0 transition-all duration-300 z-[70] text-xs font-black border border-slate-700">
+            <div class="bg-rose-700 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-black text-sm flex items-center gap-2"><i class="fas fa-exclamation-triangle text-amber-300"></i> تأكيد الإجراء</h3>
+                <button onclick="closeModal('customConfirmModal')" class="text-rose-200 hover:text-white"><i class="fas fa-times text-lg"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <p id="customConfirmMessage" class="text-xs text-slate-700 leading-relaxed"></p>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button onclick="closeModal('customConfirmModal')" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-xs font-black">إلغاء</button>
+                    <button id="customConfirmBtn" class="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-sm">تأكيد</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-14 left-5 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 transform translate-y-20 opacity-0 transition-all duration-300 z-[70] text-xs font-black border border-slate-700">
         <i id="toastIcon" class="fas fa-check-circle text-emerald-400 text-base"></i>
         <span id="toastMessage">تمت العملية بنجاح</span>
     </div>
@@ -1417,45 +1442,129 @@
         }
 
         function exportLocalBackupJSON() {
+            exportFullCloudBackupJSON();
+        }
+
+        async function exportFullCloudBackupJSON() {
+            showToast("جاري تجميع كافة بيانات السحابة للتصدير...", "success");
+            let fullAllowedStudents = [];
+
+            if (db) {
+                try {
+                    const allowedSnap = await db.collection("allowed_students").get();
+                    allowedSnap.forEach(doc => {
+                        fullAllowedStudents.push({
+                            email: doc.id,
+                            ...doc.data()
+                        });
+                    });
+                } catch (err) {
+                    console.warn("Could not fetch allowed_students directly, using cache:", err);
+                    fullAllowedStudents = [...allowedStudentsCache];
+                }
+            } else {
+                fullAllowedStudents = [...allowedStudentsCache];
+            }
+
             const payload = {
+                backupVersion: "2.0-FULL-CLOUD",
+                projectId: "samy-28452",
                 exportedAt: new Date().toISOString(),
+                exportedAtArabic: new Date().toLocaleString('ar-SA'),
+                collections: {
+                    main_state: {
+                        students: students,
+                        classes: customClasses,
+                        sectionsConfig: twoRowsSectionsConfig,
+                        accessSettings: accessSettings
+                    },
+                    allowed_students: fullAllowedStudents
+                },
+                // للتوافق مع النسخ السابقة
                 students: students,
                 classes: customClasses,
                 sectionsConfig: twoRowsSectionsConfig,
                 accessSettings: accessSettings
             };
+
             const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `backup_grades_${new Date().toLocaleDateString('en-CA')}.json`;
+            const dateTag = new Date().toLocaleDateString('en-CA');
+            a.download = `FULL_CLOUD_BACKUP_${dateTag}.json`;
             a.click();
             URL.revokeObjectURL(url);
-            showToast("تم تنزيل ملف النسخة الاحتياطية على جهازك بنجاح! 💾", "success");
+            showToast(`تم تصدير السحابة كاملة (${students.length} طالب + ${fullAllowedStudents.length} سجل سحابي) بنجاح! 💾`, "success");
         }
 
-        function importLocalBackupJSON(event) {
+        function importFullCloudBackupJSON(event) {
             const file = event.target.files[0];
             if (!file) return;
             const reader = new FileReader();
             reader.onload = async (e) => {
                 try {
                     const parsed = JSON.parse(e.target.result);
-                    if (Array.isArray(parsed.students)) {
-                        students = sortStudentsAlphabetically(parsed.students);
-                        if (Array.isArray(parsed.classes) && parsed.classes.length > 0) customClasses = parsed.classes;
-                        if (Array.isArray(parsed.sectionsConfig) && parsed.sectionsConfig.length > 0) twoRowsSectionsConfig = parsed.sectionsConfig;
-                        if (parsed.accessSettings) accessSettings = Object.assign({}, accessSettings, parsed.accessSettings);
+                    const mainStateData = parsed.collections?.main_state || parsed;
+                    const allowedList = parsed.collections?.allowed_students || [];
+
+                    if (!Array.isArray(mainStateData.students)) {
+                        showToast("ملف النسخة الاحتياطية غير صالح أو لا يحتوي على بيانات طلاب.", "error");
+                        return;
+                    }
+
+                    const confirmMsg = `سيتم استعادة السحابة كاملة من الملف:\n• عدد الطلاب ودرجاتهم: ${mainStateData.students.length} طالب\n• سجلات قائمة السحابة (allowed_students): ${allowedList.length} سجل\n• تاريخ النسخة: ${parsed.exportedAtArabic || parsed.exportedAt || 'غير محدد'}\n\nهل تريد الاستعادة والرفع للسحابة الآن؟`;
+
+                    showCustomConfirm(confirmMsg, async () => {
+                        students = sortStudentsAlphabetically(mainStateData.students);
+                        if (Array.isArray(mainStateData.classes) && mainStateData.classes.length > 0) {
+                            customClasses = mainStateData.classes;
+                        }
+                        if (Array.isArray(mainStateData.sectionsConfig) && mainStateData.sectionsConfig.length > 0) {
+                            twoRowsSectionsConfig = mainStateData.sectionsConfig;
+                        }
+                        if (mainStateData.accessSettings) {
+                            accessSettings = Object.assign({}, accessSettings, mainStateData.accessSettings);
+                        }
+
                         populateClassOptions();
                         renderSectionTabs();
+                        renderAccessStatusBanner();
                         renderTable();
+
+                        // 1. رفع البيانات الرئيسية والاحتياطية إلى app_data
                         await saveAllToCloud(true);
-                        showToast(`تم استيراد (${students.length}) طالب وحفظهم في السحابة بنجاح! 🎉`, "success");
-                    } else {
-                        showToast("ملف النسخة الاحتياطية غير صالح.", "error");
-                    }
+
+                        // 2. إعادة بناء ورفع مجموعة allowed_students في السحابة
+                        if (db) {
+                            const recordsToRestore = allowedList.length > 0
+                                ? allowedList
+                                : students.map(s => ({ email: s.email, name: s.name }));
+
+                            if (recordsToRestore.length > 0) {
+                                const chunkSize = 400;
+                                for (let i = 0; i < recordsToRestore.length; i += chunkSize) {
+                                    const batch = db.batch();
+                                    const chunk = recordsToRestore.slice(i, i + chunkSize);
+                                    chunk.forEach(item => {
+                                        if (item.email) {
+                                            const docRef = db.collection("allowed_students").doc(item.email.trim());
+                                            const docPayload = { ...item };
+                                            delete docPayload.email;
+                                            if (!docPayload.name) docPayload.name = "طالب";
+                                            batch.set(docRef, docPayload, { merge: true });
+                                        }
+                                    });
+                                    await batch.commit();
+                                }
+                            }
+                        }
+
+                        showToast(`تم توريد واستعادة السحابة بالكامل (${students.length} طالب) بنجاح! 🎉`, "success");
+                    });
                 } catch (err) {
-                    showToast("تعذر قراءة الملف.", "error");
+                    console.error("Import error:", err);
+                    showToast("تعذر قراءة ملف النسخة الاحتياطية.", "error");
                 }
             };
             reader.readAsText(file);
