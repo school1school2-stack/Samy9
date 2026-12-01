@@ -1,0 +1,3238 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منصة تقييم الطلاب - د / سامي محمد العمر | ثانوية الأمير عبدالمجيد بن عبدالعزيز</title>
+    <!-- Tailwind CSS & FontAwesome & Chart.js -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Firebase SDK 8.10.1 -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap');
+        body { font-family: 'Tajawal', sans-serif; background-color: #f1f5f9; color: #1e293b; font-weight: 700; }
+        .bg-royal-header { background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #0284c7 100%); }
+        .shadow-custom { box-shadow: 0 10px 25px -5px rgba(30, 58, 138, 0.08), 0 8px 10px -6px rgba(30, 58, 138, 0.03); }
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+
+        /* حركات البطاقة العائمة للساعة والمؤقت */
+        @keyframes floatingGentle {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+        }
+        .floating-motion {
+            animation: floatingGentle 3.2s ease-in-out infinite;
+        }
+        .floating-motion.is-dragging {
+            animation: none !important;
+            transform: scale(1.04);
+        }
+
+        /* نبض خاص لعدّاد الحصة عند التشغيل أو عند نهاية الدقيقة */
+        @keyframes timerPulseUrgent {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 10px 25px -5px rgba(245, 158, 11, 0.35), 0 0 0 0 rgba(245, 158, 11, 0.7);
+            }
+            50% {
+                transform: scale(1.06);
+                box-shadow: 0 14px 30px -5px rgba(244, 63, 94, 0.55), 0 0 0 10px rgba(244, 63, 94, 0);
+            }
+        }
+        .timer-minute-pulse {
+            animation: timerPulseUrgent 0.95s ease-in-out infinite !important;
+            border-color: #fb7185 !important;
+        }
+
+        @keyframes timerHeartbeat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.18); }
+        }
+        .timer-active-beat {
+            animation: timerHeartbeat 1s infinite ease-in-out;
+        }
+
+        #floatingClockBadge {
+            touch-action: none;
+            user-select: none;
+        }
+
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body { background: white; font-size: 8pt; padding-bottom: 0 !important; }
+            .shadow-custom { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+        }
+    </style>
+    
+    <script>
+        (function() {
+            const hash = window.location.hash;
+            if (hash.startsWith('#report=') || hash.startsWith('#class-report=') || hash.startsWith('#chart-report=') || hash === '#student') {
+                document.addEventListener("DOMContentLoaded", () => {
+                    const elementsToHide = ['mainNavbar', 'mainHeaderBanner', 'teacherView', 'mainFooter'];
+                    elementsToHide.forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el) el.classList.add('hidden');
+                    });
+                    
+                    const backBtn = document.getElementById('globalBackToPlatformBtn');
+                    if (backBtn) backBtn.classList.remove('hidden');
+
+                    if (hash === '#student') {
+                        const studentView = document.getElementById('studentView');
+                        if (studentView) studentView.classList.remove('hidden');
+                    }
+                });
+            }
+        })();
+    </script>
+</head>
+<body class="min-h-screen pb-24" onclick="closeAllDropdowns(event)">
+
+    <div id="globalBackToPlatformBtn" class="fixed top-4 right-4 z-50 hidden no-print">
+        <a href="./" onclick="backToPlatform(event)" class="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-amber-300 rounded-xl text-xs font-black shadow-2xl border border-slate-700 flex items-center gap-2 transition transform hover:scale-105">
+            <i class="fas fa-arrow-right"></i> العودة للمنصة الرئيسية
+        </a>
+    </div>
+
+    <div id="mainNavbar" class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40 no-print">
+        <div class="max-w-7xl mx-auto px-4 flex items-center justify-between h-14">
+            <div class="flex items-center gap-2 font-black text-amber-400 text-sm md:text-base">
+                <i class="fas fa-graduation-cap text-lg"></i>
+                <span>ثانوية الأمير عبدالمجيد بن عبدالعزيز</span>
+            </div>
+            <div class="flex items-center bg-slate-800 p-1 rounded-xl border border-slate-700 text-xs font-black">
+                <button id="btnNavTeacher" onclick="switchMode('teacher')" class="px-4 py-1.5 rounded-lg bg-blue-700 text-white transition flex items-center gap-2">
+                    <i class="fas fa-chalkboard-teacher"></i> لوحة المعلم
+                </button>
+                <button id="btnNavStudent" onclick="switchMode('student')" class="px-4 py-1.5 rounded-lg text-slate-300 hover:text-white transition flex items-center gap-2">
+                    <i class="fas fa-user-graduate"></i> بوابة الطالب المستقلة
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <header id="mainHeaderBanner" class="bg-royal-header text-white py-8 px-4 shadow-lg no-print">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
+            <div class="flex items-center gap-4 text-center md:text-right">
+                <div>
+                    <div class="inline-flex items-center gap-2 px-3 py-0.5 bg-amber-400/20 text-amber-300 border border-amber-400/30 rounded-full text-xs font-black mb-1">
+                        <span>مادة القرآن الكريم وتفسيره</span>
+                    </div>
+                    <h1 class="text-2xl md:text-3xl font-black tracking-tight">كشف درجات التقييم (متوسط المحاولات المدخلة لكل فرع)</h1>
+                    <p class="text-slate-200 text-xs md:text-sm font-black mt-1">إعداد المعلم: <span class="text-amber-300 font-black">د / سامي محمد العمر 🎓</span></p>
+                </div>
+            </div>
+            <div id="cloudSyncIndicator" class="px-3.5 py-2 rounded-xl bg-slate-900/50 border border-white/15 text-xs font-black flex items-center gap-2">
+                <i class="fas fa-spinner fa-spin text-amber-300"></i>
+                <span>جاري الاتصال بالسحابة وجلب الأسماء...</span>
+            </div>
+        </div>
+    </header>
+
+    <div id="teacherView" class="max-w-7xl mx-auto px-4 mt-6">
+        <div class="bg-white rounded-2xl p-4 md:p-5 shadow-custom mb-6 border border-slate-100 no-print">
+            <div class="flex flex-col lg:flex-row items-center justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+                    <div class="relative flex-1 sm:w-64">
+                        <i class="fas fa-search absolute right-3 top-3 text-slate-400 text-sm"></i>
+                        <input type="text" id="searchInput" oninput="renderTable()" placeholder="ابحث باسم الطالب أو بريده..." class="w-full pl-3 pr-9 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black focus:outline-none focus:border-blue-500 transition">
+                    </div>
+                    <select id="classFilter" onchange="renderTable()" class="py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-700 focus:outline-none focus:border-blue-500">
+                        <option value="all">كل الفصول</option>
+                    </select>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
+                    <div class="relative inline-block text-right">
+                        <button onclick="toggleDropdown('studentsDropdown', event)" class="px-3.5 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-black flex items-center gap-1.5 transition shadow-sm">
+                            <i class="fas fa-users-cog"></i> إدارة الطلاب والرفع <i class="fas fa-chevron-down text-[10px] mr-1"></i>
+                        </button>
+                        <div id="studentsDropdown" class="hidden absolute right-0 mt-2 w-60 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 font-black">
+                            <button onclick="openAddStudentModal()" class="w-full text-right px-4 py-2 text-xs font-black text-slate-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2">
+                                <i class="fas fa-user-plus text-blue-600"></i> إضافة طالب
+                            </button>
+                            <button onclick="importAllAllowedFromCloud()" class="w-full text-right px-4 py-2 text-xs font-black text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 flex items-center gap-2">
+                                <i class="fas fa-cloud-download-alt text-indigo-600"></i> سحب طلاب السحابة
+                            </button>
+                            <button onclick="openBulkImportModal()" class="w-full text-right px-4 py-2 text-xs font-black text-slate-700 hover:bg-amber-50 hover:text-amber-700 flex items-center gap-2">
+                                <i class="fas fa-file-import text-amber-600"></i> رفع جماعي
+                            </button>
+                            <button onclick="copyClassStudentsNamesAndEmails()" class="w-full text-right px-4 py-2 text-xs font-black text-emerald-800 hover:bg-emerald-50 flex items-center gap-2 border-t border-slate-100">
+                                <i class="fas fa-copy text-emerald-600"></i> نسخ أسماء وإيميلات طلاب الفصل 📋
+                            </button>
+                            <button onclick="copyClassStudentsReportsLinks()" class="w-full text-right px-4 py-2 text-xs font-black text-teal-800 hover:bg-teal-50 flex items-center gap-2">
+                                <i class="fas fa-link text-teal-600"></i> نسخ روابط تقارير طلاب الفصل 🔗
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="relative inline-block text-right">
+                        <button onclick="toggleDropdown('settingsDropdown', event)" class="px-3.5 py-2 bg-purple-700 hover:bg-purple-800 text-white rounded-xl text-xs font-black flex items-center gap-1.5 transition shadow-sm">
+                            <i class="fas fa-cogs"></i> الإعدادات والأقسام <i class="fas fa-chevron-down text-[10px] mr-1"></i>
+                        </button>
+                        <div id="settingsDropdown" class="hidden absolute right-0 mt-2 w-60 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 font-black">
+                            <button onclick="openManageClassesModal()" class="w-full text-right px-4 py-2 text-xs font-black text-slate-700 hover:bg-purple-50 hover:text-purple-700 flex items-center gap-2">
+                                <i class="fas fa-layer-group text-purple-600"></i> إدارة الفصول والشعب
+                            </button>
+                            <button onclick="openManageSectionsModal()" class="w-full text-right px-4 py-2 text-xs font-black text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 flex items-center gap-2">
+                                <i class="fas fa-folder-tree text-indigo-600"></i> إدارة الأقسام والدرجات
+                            </button>
+                            <button onclick="openAccessControlModal()" class="w-full text-right px-4 py-2 text-xs font-black text-slate-700 hover:bg-rose-50 hover:text-rose-700 flex items-center gap-2 border-t border-slate-100">
+                                <i class="fas fa-clock text-rose-600"></i> أوقات دخول وإيقاف الطلاب
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="relative inline-block text-right">
+                        <button onclick="toggleDropdown('reportsDropdown', event)" class="px-3.5 py-2 bg-amber-700 hover:bg-amber-800 text-white rounded-xl text-xs font-black flex items-center gap-1.5 transition shadow-sm">
+                            <i class="fas fa-file-alt"></i> التقارير والطباعة <i class="fas fa-chevron-down text-[10px] mr-1"></i>
+                        </button>
+                        <div id="reportsDropdown" class="hidden absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 divide-y divide-slate-100 font-black">
+                            <div class="py-1 bg-teal-50/50">
+                                <button onclick="copyStudentPortalLink()" class="w-full text-right px-4 py-2 text-xs font-black text-teal-800 hover:bg-teal-100 flex items-center justify-between">
+                                    <span class="flex items-center gap-2"><i class="fas fa-link text-teal-600"></i> نسخ رابط بوابة الطلاب الثابت 🔗</span>
+                                </button>
+                            </div>
+
+                            <div class="py-1">
+                                <div class="px-4 py-1 text-[10px] font-black text-slate-400">النوع 1: التقرير الكشفي الشامل</div>
+                                <button onclick="openClassReportModal('table')" class="w-full text-right px-4 py-2 text-xs font-black text-slate-700 hover:bg-amber-50 hover:text-amber-700 flex items-center justify-between">
+                                    <span class="flex items-center gap-2"><i class="fas fa-table text-amber-600"></i> كشف الفصل الشامل</span>
+                                </button>
+                                <button onclick="openClassReportModal('table-link')" class="w-full text-right px-4 py-2 text-xs font-black text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 flex items-center justify-between">
+                                    <span class="flex items-center gap-2"><i class="fas fa-link text-indigo-600"></i> نسخ رابط الكشف للمدير</span>
+                                </button>
+                            </div>
+
+                            <div class="py-1">
+                                <div class="px-4 py-1 text-[10px] font-black text-purple-500">النوع 2: التقرير البياني والمستويات 📊</div>
+                                <button onclick="openClassReportModal('chart')" class="w-full text-right px-4 py-2 text-xs font-black text-slate-700 hover:bg-purple-50 hover:text-purple-700 flex items-center justify-between">
+                                    <span class="flex items-center gap-2"><i class="fas fa-chart-pie text-purple-600"></i> التقرير البياني والمستويات</span>
+                                </button>
+                                <button onclick="openClassReportModal('chart-link')" class="w-full text-right px-4 py-2 text-xs font-black text-slate-700 hover:bg-purple-50 hover:text-purple-700 flex items-center justify-between">
+                                    <span class="flex items-center gap-2"><i class="fas fa-share-alt text-purple-600"></i> نسخ رابط البياني للمدير</span>
+                                </button>
+                            </div>
+
+                            <div class="py-1">
+                                <button onclick="window.print()" class="w-full text-right px-4 py-2 text-xs font-black text-slate-700 hover:bg-slate-50 hover:text-slate-900 flex items-center gap-2">
+                                    <i class="fas fa-print text-slate-600"></i> طباعة الكشف الحالي
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="relative inline-block text-right">
+                        <button onclick="toggleDropdown('deleteDropdown', event)" class="px-3.5 py-2 bg-rose-700 hover:bg-rose-800 text-white rounded-xl text-xs font-black flex items-center gap-1.5 transition shadow-sm">
+                            <i class="fas fa-trash-alt"></i> خيارات الحذف <i class="fas fa-chevron-down text-[10px] mr-1"></i>
+                        </button>
+                        <div id="deleteDropdown" class="hidden absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-xl shadow-xl z-50 py-1.5 font-black">
+                            <button onclick="deleteCurrentClassStudents()" class="w-full text-right px-4 py-2 text-xs font-black text-rose-600 hover:bg-rose-50 flex items-center gap-2">
+                                <i class="fas fa-eraser"></i> حذف الفصل الحالي
+                            </button>
+                            <button onclick="deleteAllStudentsConfirm()" class="w-full text-right px-4 py-2 text-xs font-black text-red-700 hover:bg-red-50 flex items-center gap-2">
+                                <i class="fas fa-ban"></i> حذف الجميع
+                            </button>
+                        </div>
+                    </div>
+
+                    <button onclick="saveAllToCloud()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center gap-1.5 transition shadow-sm">
+                        <i class="fas fa-cloud-upload-alt"></i> حفظ السحابة
+                    </button>
+                </div>
+            </div>
+
+            <div id="sectionTabsContainer" class="flex flex-wrap items-center gap-2 mt-5 pt-4 border-t border-slate-100"></div>
+        </div>
+
+        <div id="accessStatusBanner" class="bg-white rounded-2xl px-4 py-3 shadow-custom mb-6 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs font-black no-print">
+            <div id="accessStatusSummary" class="flex items-center gap-2 text-slate-700"></div>
+            <button onclick="openAccessControlModal()" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-300 rounded-xl text-xs font-black transition">
+                <i class="fas fa-sliders-h ml-1"></i> ضبط أوقات الدخول والإيقاف
+            </button>
+        </div>
+
+        <div class="space-y-6">
+            <div id="activeSectionHeaderInfo" class="bg-slate-900 text-white px-5 py-3.5 rounded-2xl flex items-center justify-between text-xs font-black shadow-md">
+                <span id="activeSectionTitleText" class="flex items-center gap-2"><i class="fas fa-layer-group text-amber-400"></i> القسم النشط</span>
+                <span id="activeSectionBadgeText" class="bg-amber-400/20 text-amber-300 px-3 py-1 rounded-lg border border-amber-400/30">متوسط المحاولات المدخلة حسب الدرجة العظمى لكل فرع</span>
+            </div>
+
+            <div id="studentsCardsContainer" class="space-y-6"></div>
+
+            <div id="table-empty-state" class="hidden bg-white rounded-2xl p-12 text-center border border-slate-200 shadow-sm space-y-3">
+                <i class="fas fa-folder-open text-4xl text-slate-300 mb-1 block"></i>
+                <p class="text-slate-700 font-black text-sm">لا يوجد طلاب معروضون حالياً في القائمة.</p>
+                <p class="text-slate-400 text-xs font-black">يمكنك سحب الأسماء المسجلة في السحابة فوراً أو رفع قائمة جديدة:</p>
+                <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
+                    <button onclick="importAllAllowedFromCloud()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow-sm flex items-center gap-2">
+                        <i class="fas fa-cloud-download-alt"></i> سحب واستيراد طلاب السحابة الآن
+                    </button>
+                    <button onclick="openBulkImportModal()" class="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black shadow-sm flex items-center gap-2">
+                        <i class="fas fa-file-import"></i> رفع جماعي للأسماء
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="studentView" class="max-w-2xl mx-auto px-4 mt-12 hidden">
+        <div class="bg-white rounded-2xl shadow-custom p-6 md:p-8 border border-slate-100 space-y-6">
+            <div class="text-center border-b pb-4">
+                <div class="w-14 h-14 bg-blue-50 text-blue-700 rounded-2xl mx-auto flex items-center justify-center text-2xl mb-2 shadow-inner">
+                    <i class="fas fa-user-graduate"></i>
+                </div>
+                <h2 class="text-xl font-black text-slate-900">بوابة استعلام درجات الطالب</h2>
+                <p class="text-xs text-slate-500 font-black mt-1">أدخل بريدك الإلكتروني لمنصة مدرستي لعرض تقييمك التفصيلي ودرجاتك الشخصية</p>
+            </div>
+
+            <div class="space-y-3">
+                <label class="block text-xs font-black text-slate-700">بريد منصة مدرستي:</label>
+                <div class="flex gap-2">
+                    <input type="text" id="studentQueryInput" placeholder="sxxxxxxx@rb.moe.gov.sa" class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black focus:outline-none focus:border-blue-600 dir-ltr text-right">
+                    <button onclick="queryStudentGrades()" class="px-5 py-2.5 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-black transition shadow-sm flex items-center gap-1.5">
+                        <i class="fas fa-search"></i> استعلام
+                    </button>
+                </div>
+            </div>
+
+            <div id="studentQueryResult" class="mt-4">
+                <div class="p-6 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-center text-slate-400 text-xs font-black">
+                    النتيجة والتقرير التفصيلي سيظهر هنا فور إدخال بريدك والاستعلام.
+                </div>
+            </div>
+
+            <div id="copyPortalLinkContainer" class="pt-4 border-t border-slate-100 text-center">
+                <div class="bg-teal-50 border border-teal-200 p-3.5 rounded-xl space-y-2.5">
+                    <div class="text-xs font-black text-teal-900">🔗 رابط بوابة الطلاب الثابت والمباشر:</div>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="text" id="fixedStudentLinkBox" readonly class="flex-1 px-3 py-2 bg-white border border-teal-300 rounded-lg text-xs font-mono text-left dir-ltr font-black text-teal-800 select-all">
+                        <div class="flex gap-2 justify-center">
+                            <button onclick="copyStudentPortalLink()" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-black flex items-center gap-1.5 shadow-sm">
+                                <i class="fas fa-copy"></i> نسخ الرابط
+                            </button>
+                            <button onclick="shareStudentPortalWhatsApp()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-black flex items-center gap-1.5 shadow-sm">
+                                <i class="fab fa-whatsapp text-sm"></i> واتساب
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- البطاقة العائمة الموحدة: الساعة المتحركة + عداد زمن الحصة التنازلي + توقيع د / سامي محمد العمر -->
+    <div id="floatingClockBadge" class="fixed bottom-14 right-4 z-[65] floating-motion bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 hover:from-slate-800 hover:to-blue-900 backdrop-blur-md text-white border border-amber-400/50 rounded-2xl px-3.5 py-2.5 shadow-2xl transition-colors duration-300 cursor-grab active:cursor-grabbing no-print" title="اسحب البطاقة لأي مكان في الصفحة">
+        <div class="flex items-center gap-2.5">
+            <!-- قسم الساعة والتاريخ -->
+            <div onclick="handleFloatingClockClick()" class="flex items-center gap-2 cursor-pointer" title="اضغط للعودة للأعلى">
+                <span class="w-8 h-8 rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-300 flex items-center justify-center text-sm shrink-0">
+                    <i class="fa-regular fa-clock"></i>
+                </span>
+                <div class="text-right leading-tight">
+                    <div id="floatingClockTime" class="text-[11.5px] font-black text-amber-300 font-mono" dir="ltr">00:00:00</div>
+                    <div id="floatingClockDate" class="text-[10px] font-bold text-sky-200 mt-0.5">--</div>
+                    <div class="text-[9.5px] font-black text-amber-200 mt-0.5 flex items-center gap-1">
+                        <span>🎓 د / سامي محمد العمر</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- فاصل رأسي -->
+            <div class="h-10 w-px bg-blue-400/25 shrink-0"></div>
+
+            <!-- قسم عداد زمن الحصة المدمج -->
+            <div class="flex items-center gap-1.5">
+                <button type="button" id="lessonTimerToggleBtn" onclick="toggleLessonTimer()" class="w-7 h-7 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center text-xs shadow transition shrink-0" title="تشغيل / إيقاف زمن الحصة">
+                    <i id="lessonTimerPlayIcon" class="fa-solid fa-play"></i>
+                </button>
+
+                <div onclick="toggleLessonTimerSettings()" class="text-right leading-none cursor-pointer min-w-[56px]" title="اضغط لضبط دقائق الحصة أو وقت نهايتها">
+                    <div class="flex items-center gap-1">
+                        <span id="lessonTimerPulseDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                        <span id="lessonTimerStatusText" class="text-[9px] font-black text-slate-300">زمن الحصة</span>
+                    </div>
+                    <div id="lessonTimerDisplay" class="text-xs font-black text-amber-300 font-mono tracking-wider mt-1" dir="ltr">45:00</div>
+                </div>
+
+                <button type="button" onclick="toggleLessonTimerSettings()" class="w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 text-sky-200 flex items-center justify-center text-[10px] transition shrink-0" title="ضبط الدقائق والصوت">
+                    <i class="fa-solid fa-sliders"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- لوحة ضبط دقائق الحصة والصوت المدمجة -->
+        <div id="lessonTimerSettingsPanel" class="hidden mt-2.5 pt-2.5 border-t border-blue-800/80 space-y-2">
+            <div class="flex items-center justify-between gap-2 bg-blue-950/70 border border-blue-700/60 rounded-lg px-2 py-1">
+                <label class="text-[10px] font-black text-amber-300 shrink-0">نهاية الحصة عند:</label>
+                <input type="time" id="lessonTimerTargetTimeInput" value="08:40" onchange="setLessonTimerTargetClock(this.value)" class="bg-slate-900 border border-amber-400/50 rounded-md px-1.5 py-0.5 text-[11px] font-black text-amber-300 font-mono focus:outline-none focus:border-amber-300" title="اختر وقت نهاية الحصة مثل 08:40">
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+                <label class="text-[10px] font-black text-sky-200 shrink-0">مدة الحصة (بالدقائق):</label>
+                <input type="number" id="lessonTimerMinutesInput" min="1" max="180" value="45" onchange="setLessonTimerDuration(this.value)" class="w-16 bg-slate-900/90 border border-blue-500/60 rounded-lg px-2 py-0.5 text-xs font-black text-amber-300 text-center focus:outline-none focus:border-amber-300">
+            </div>
+
+            <div class="grid grid-cols-4 gap-1">
+                <button type="button" onclick="setLessonTimerDuration(5)" class="bg-blue-900/80 hover:bg-amber-400 hover:text-slate-950 text-[10px] font-black py-1 rounded-md transition">5د</button>
+                <button type="button" onclick="setLessonTimerDuration(15)" class="bg-blue-900/80 hover:bg-amber-400 hover:text-slate-950 text-[10px] font-black py-1 rounded-md transition">15د</button>
+                <button type="button" onclick="setLessonTimerDuration(40)" class="bg-blue-900/80 hover:bg-amber-400 hover:text-slate-950 text-[10px] font-black py-1 rounded-md transition">40د</button>
+                <button type="button" onclick="setLessonTimerDuration(45)" class="bg-blue-900/80 hover:bg-amber-400 hover:text-slate-950 text-[10px] font-black py-1 rounded-md transition">45د</button>
+            </div>
+
+            <div class="flex items-center justify-between gap-1.5 pt-0.5">
+                <button type="button" id="lessonTimerSoundToggleBtn" onclick="toggleLessonTimerSound()" class="flex-1 bg-blue-900/90 hover:bg-blue-800 border border-blue-600/70 text-[10px] font-black py-1 px-2 rounded-lg flex items-center justify-center gap-1.5 text-amber-300 transition" title="تفعيل أو كتم صوت نهاية الدقيقة">
+                    <i id="lessonTimerSoundIcon" class="fa-solid fa-volume-high"></i>
+                    <span id="lessonTimerSoundLabel">الصوت مفعل</span>
+                </button>
+                <button type="button" onclick="resetLessonTimer()" class="bg-rose-600/30 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-500/50 text-[10px] font-black py-1 px-2.5 rounded-lg transition" title="إعادة ضبط العداد">
+                    <i class="fa-solid fa-rotate-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة التحكم في أوقات دخول الطلاب والإيقاف -->
+    <div id="accessControlModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh] font-black">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-black text-sm flex items-center gap-2"><i class="fas fa-user-lock text-amber-400"></i> التحكم بأوقات دخول الطلاب والإيقاف الفوري</h3>
+                <button onclick="closeModal('accessControlModal')" class="text-slate-400 hover:text-white"><i class="fas fa-times text-lg"></i></button>
+            </div>
+            <div class="p-6 space-y-5 overflow-y-auto flex-1 bg-slate-50 text-xs">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 flex items-center justify-between gap-4">
+                    <div>
+                        <div class="text-sm font-black text-slate-900">حالة بوابة وتقارير الطلاب العامة</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">يمكنك إيقاف دخول جميع الطلاب فوراً متى ما أحببت أو إعادة فتحها</div>
+                    </div>
+                    <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" id="portalEnabledCheckbox" class="w-5 h-5 accent-emerald-600 rounded">
+                        <span id="portalEnabledLabel" class="text-xs font-black text-emerald-700">مفتوح</span>
+                    </label>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="text-sm font-black text-slate-900">تقييد الدخول بأوقات معينة من اليوم</div>
+                            <div class="text-[11px] text-slate-500">إذا تم تفعيلها، لن يتمكن الطلاب من الدخول إلا خلال الفترة الزمنية المحددة</div>
+                        </div>
+                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                            <input type="checkbox" id="timeWindowEnabledCheckbox" class="w-5 h-5 accent-blue-700 rounded">
+                            <span class="text-xs font-black text-blue-800">تفعيل الفترة الزمنية</span>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                        <div>
+                            <label class="block text-[11px] text-slate-600 mb-1">من الساعة (بداية الدخول):</label>
+                            <input type="time" id="startTimeInput" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-900">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-600 mb-1">إلى الساعة (نهاية الدخول):</label>
+                            <input type="time" id="endTimeInput" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-900">
+                        </div>
+                    </div>
+                    <div class="pt-2">
+                        <div class="text-[11px] text-slate-600 mb-1.5">أيام الأسبوع المسموحة (اترك الكل محدداً لكل الأيام):</div>
+                        <div id="allowedDaysContainer" class="flex flex-wrap gap-2"></div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                    <div class="text-sm font-black text-slate-900">إيقاف دخول فصول محددة</div>
+                    <div id="blockedClassesContainer" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                    <div class="text-sm font-black text-slate-900">إيقاف أو السماح لطلاب محددين</div>
+                    <input type="text" id="blockedStudentsFilterInput" oninput="renderBlockedStudentsList()" placeholder="ابحث باسم الطالب أو بريده لإيقافه أو فك الإيقاف..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black">
+                    <div id="blockedStudentsListContainer" class="max-h-44 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-xl p-2 bg-slate-50/50"></div>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2">
+                    <label class="block text-xs font-black text-slate-800">رسالة تظهر للطالب عند الإيقاف أو خارج الوقت المسموح:</label>
+                    <input type="text" id="customBlockMessageInput" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-900">
+                </div>
+            </div>
+            <div class="bg-white px-6 py-4 border-t flex justify-end gap-2">
+                <button onclick="closeModal('accessControlModal')" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-xs font-black">إلغاء</button>
+                <button onclick="saveAccessControlSettings()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-sm">حفظ وتطبيق الإعدادات</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="directStudentReportView" class="max-w-6xl mx-auto px-4 mt-8 hidden">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-black text-sm flex items-center gap-2"><i class="fas fa-file-invoice text-amber-400"></i> تقرير متابعة درجات الطالب</h3>
+                <span class="text-xs bg-amber-400/20 text-amber-300 px-2.5 py-1 rounded-lg border border-amber-400/30 font-black">عرض رسمي للقراءة</span>
+            </div>
+            <div id="directReportPrintArea" class="p-6 space-y-4 bg-slate-50">
+                <div class="p-8 text-center text-slate-500 text-xs font-black"><i class="fas fa-spinner fa-spin text-base"></i> جاري تحميل تقرير الطالب...</div>
+            </div>
+            <div class="bg-white px-6 py-3 border-t flex items-center justify-end gap-2">
+                <button onclick="window.print()" class="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-black flex items-center gap-1.5"><i class="fas fa-print"></i> طباعة التقرير</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="directClassReportView" class="max-w-7xl mx-auto px-4 mt-8 hidden">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-black text-sm flex items-center gap-2"><i class="fas fa-chalkboard-teacher text-amber-400"></i> تقرير متابعة الفصل الدراسي الشامل</h3>
+                <span id="classReportBadge" class="text-xs bg-amber-400/20 text-amber-300 px-2.5 py-1 rounded-lg border border-amber-400/30 font-black">الفصل: 1/1</span>
+            </div>
+            <div id="directClassReportPrintArea" class="p-6 space-y-4 bg-slate-50 overflow-x-auto"></div>
+            <div class="bg-white px-6 py-3 border-t flex items-center justify-end gap-2 no-print">
+                <button onclick="window.print()" class="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-black flex items-center gap-1.5"><i class="fas fa-print"></i> طباعة التقرير الشامل</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="directChartReportView" class="max-w-6xl mx-auto px-4 mt-8 hidden">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="bg-purple-900 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-black text-sm flex items-center gap-2"><i class="fas fa-chart-pie text-amber-400"></i> التقرير التحليلي البياني والمستويات</h3>
+                <span id="chartReportBadge" class="text-xs bg-amber-400/20 text-amber-300 px-2.5 py-1 rounded-lg border border-amber-400/30 font-black">الفصل: 1/1</span>
+            </div>
+            <div id="directChartReportPrintArea" class="p-6 space-y-6 bg-slate-50"></div>
+            <div class="bg-white px-6 py-3 border-t flex items-center justify-end gap-2 no-print">
+                <button onclick="window.print()" class="px-4 py-2 bg-purple-800 text-white rounded-xl text-xs font-black flex items-center gap-1.5"><i class="fas fa-print"></i> طباعة التقرير البياني</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="classReportModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl overflow-hidden">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <h3 id="reportModalTitle" class="font-black text-sm flex items-center gap-2"><i class="fas fa-file-alt text-amber-400"></i> تحديد الفصل للتقرير</h3>
+                <button onclick="closeModal('classReportModal')" class="text-slate-400 hover:text-white"><i class="fas fa-times text-lg"></i></button>
+            </div>
+            <div class="p-6 space-y-4 font-black">
+                <input type="hidden" id="selectedReportMode">
+                <div>
+                    <label class="block text-xs font-black text-slate-700 mb-1">اختر الفصل المطلوب:</label>
+                    <select id="reportClassSelect" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-800"></select>
+                </div>
+                <div class="pt-2 flex flex-col gap-2">
+                    <button id="btnExecuteReportAction" onclick="executeSelectedReportAction()" class="w-full py-2.5 bg-blue-700 text-white rounded-xl text-xs font-black shadow-sm">تأكيد وعرض</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="manageSectionsModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-black text-sm flex items-center gap-2"><i class="fas fa-folder-tree text-amber-400"></i> إدارة الأقسام، المسميات، والمحاولات والدرجات</h3>
+                <button onclick="closeModal('manageSectionsModal')" class="text-slate-400 hover:text-white"><i class="fas fa-times text-lg"></i></button>
+            </div>
+            <div class="p-6 space-y-6 overflow-y-auto flex-1 bg-slate-50 font-black">
+                <div class="bg-amber-50 border border-amber-200 p-3.5 rounded-xl text-xs text-amber-900 font-black">
+                    💡 كل فرع يحسب <strong>المتوسط الحسابي</strong> للمحاولات المدخلة فقط (إذا أُدخلت 3 درجات يُقسم على 3، وإذا أُدخلت 2 يُقسم على 2، وإذا 1 يُقسم على 1)، ثم يجمع النظام الأقسام لتكوين النتيجة النهائية من 100.
+                </div>
+                <div id="sectionsConfigEditorContainer" class="space-y-6"></div>
+            </div>
+            <div class="bg-white px-6 py-4 border-t flex justify-between items-center font-black">
+                <button onclick="addNewMainSection()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black flex items-center gap-1.5"><i class="fas fa-plus"></i> إضافة قسم رئيسي جديد</button>
+                <button onclick="saveSectionsConfigFromModal()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-sm">حفظ التطبيق والتحديث</button>
+            </div>
+        </div>
+    </div>
+
+    <footer id="mainFooter" class="fixed bottom-0 left-0 right-0 bg-slate-900 text-slate-300 py-3 px-4 text-center text-xs font-black border-t border-slate-800 z-30 no-print shadow-lg">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div class="w-full text-center">
+                إعداد المعلم د / سامي محمد العمر | <span class="text-blue-400">ثانوية الأمير عبدالمجيد بن عبدالعزيز</span> | <span class="text-slate-400">جميع الحقوق محفوظة &copy; 2026</span>
+            </div>
+        </div>
+    </footer>
+
+    <div id="addStudentModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden font-black">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <h3 id="studentModalTitle" class="font-black text-sm flex items-center gap-2">
+                    <i class="fas fa-user-plus text-amber-400"></i> إضافة وتصنيف طالب
+                </h3>
+                <button onclick="closeModal('addStudentModal')" class="text-slate-400 hover:text-white"><i class="fas fa-times text-lg"></i></button>
+            </div>
+            <form onsubmit="handleSaveStudent(event)" class="p-6 space-y-4">
+                <input type="hidden" id="editStudentId">
+                <div class="bg-blue-50/80 p-3.5 rounded-xl border border-blue-100 space-y-2 relative">
+                    <label class="block text-xs font-black text-blue-900">🔍 بحث فوري باسم الطالب من السحابة:</label>
+                    <input type="text" id="allowedSearchInput" oninput="filterAllowedStudents(this.value)" placeholder="اكتب جزءاً من الاسم للتعرف الفوري..." class="w-full px-3 py-2 bg-white border border-blue-200 rounded-lg text-xs font-black focus:outline-none focus:border-blue-600" autocomplete="off">
+                    <div id="searchResultsList" class="hidden absolute right-3 left-3 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-40 overflow-y-auto divide-y divide-slate-100"></div>
+                </div>
+                <div>
+                    <label class="block text-xs font-black text-slate-700 mb-1">الاسم الثلاثي/الرباعي للطالب *</label>
+                    <input type="text" id="stdNameInput" required placeholder="مثال: عبد الله بن محمد العتيبي" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black">
+                </div>
+                <div>
+                    <label class="block text-xs font-black text-slate-700 mb-1">بريد منصة مدرستي / الهوية *</label>
+                    <input type="text" id="stdEmailInput" required placeholder="sxxxxxxx@rb.moe.gov.sa" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black">
+                </div>
+                <div>
+                    <label class="block text-xs font-black text-slate-700 mb-1">تحديد الفصل / الشعبة *</label>
+                    <select id="stdClassSelect" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-800"></select>
+                </div>
+                <div>
+                    <label class="block text-xs font-black text-slate-700 mb-1">رقم الواتساب</label>
+                    <input type="text" id="stdPhoneInput" placeholder="9665xxxxxxxx" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black">
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('addStudentModal')" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-xs font-black">إلغاء</button>
+                    <button type="submit" class="px-5 py-2 bg-blue-700 text-white rounded-xl text-xs font-black">حفظ وإضافة للفصل</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="manageClassesModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden font-black">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-black text-sm flex items-center gap-2"><i class="fas fa-layer-group text-amber-400"></i> إدارة الفصول والشعب</h3>
+                <button onclick="closeModal('manageClassesModal')" class="text-slate-400 hover:text-white"><i class="fas fa-times text-lg"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div class="flex gap-2">
+                    <input type="text" id="newClassNameInput" placeholder="اسم الفصل (مثال: 1/3)" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black">
+                    <button onclick="addNewClass()" class="px-4 py-2 bg-blue-700 text-white rounded-xl text-xs font-black">إضافة</button>
+                </div>
+                <div id="classListContainer" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+                <div class="pt-2 flex justify-end"><button onclick="closeModal('manageClassesModal')" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-xs font-black">إغلاق</button></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="bulkImportModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden font-black">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-black text-sm flex items-center gap-2"><i class="fas fa-file-import text-amber-400"></i> الرفع الجماعي للطلاب</h3>
+                <button onclick="closeModal('bulkImportModal')" class="text-slate-400 hover:text-white"><i class="fas fa-times text-lg"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <p class="text-xs text-slate-500 font-black leading-relaxed">الصق القائمة هنا (اسم في سطر وإيميل في السطر التالي مباشرة أو كلاهما):</p>
+                <textarea id="bulkInputText" rows="6" placeholder="عبد الله بن محمد العتيبي&#10;s4412345@rb.moe.gov.sa" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-left dir-ltr font-black"></textarea>
+                <div class="flex justify-between items-center pt-2">
+                    <button onclick="processBulkStudents()" class="px-5 py-2.5 bg-amber-600 text-white rounded-xl text-xs font-black"><i class="fas fa-rocket"></i> معالجة والرفع للسحابة</button>
+                    <button onclick="closeModal('bulkImportModal')" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-xs font-black">إلغاء</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة اختيار الفصل لنسخ الأسماء والإيميلات -->
+    <div id="classNamesModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl overflow-hidden font-black">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-black text-sm flex items-center gap-2"><i class="fas fa-copy text-amber-400"></i> نسخ أسماء وإيميلات الفصل</h3>
+                <button onclick="closeModal('classNamesModal')" class="text-slate-400 hover:text-white"><i class="fas fa-times text-lg"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-black text-slate-700 mb-1">اختر الفصل المراد نسخ بيانات طلابه:</label>
+                    <select id="copyNamesClassSelect" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-800"></select>
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('classNamesModal')" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-xs font-black">إلغاء</button>
+                    <button onclick="executeCopyClassNamesAndEmails()" class="px-5 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-black shadow-sm">نسخ القائمة 📋</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة اختيار الفصل لنسخ روابط التقارير -->
+    <div id="classLinksModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl overflow-hidden font-black">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-black text-sm flex items-center gap-2"><i class="fas fa-link text-amber-400"></i> نسخ روابط تقارير طلاب الفصل</h3>
+                <button onclick="closeModal('classLinksModal')" class="text-slate-400 hover:text-white"><i class="fas fa-times text-lg"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-black text-slate-700 mb-1">اختر الفصل المراد نسخ روابط طلابه:</label>
+                    <select id="copyLinksClassSelect" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-800"></select>
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('classLinksModal')" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-xs font-black">إلغاء</button>
+                    <button onclick="executeCopyClassLinks()" class="px-5 py-2.5 bg-teal-600 text-white rounded-xl text-xs font-black shadow-sm">نسخ الروابط 🔗</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="reportModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh] font-black">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-black text-sm flex items-center gap-2"><i class="fas fa-file-invoice text-amber-400"></i> تقرير متابعة درجات الطالب الشامل</h3>
+                <button onclick="closeModal('reportModal')" class="text-slate-400 hover:text-white"><i class="fas fa-times text-lg"></i></button>
+            </div>
+            <div id="reportPrintArea" class="p-6 overflow-y-auto space-y-4 bg-slate-50 flex-1"></div>
+            <div class="bg-white px-6 py-3 border-t flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <button onclick="shareReportWhatsApp()" class="px-3.5 py-2 bg-emerald-600 text-white rounded-xl text-xs font-black"><i class="fab fa-whatsapp"></i> واتساب</button>
+                    <button onclick="copyDirectReportLink()" class="px-3.5 py-2 bg-indigo-600 text-white rounded-xl text-xs font-black"><i class="fas fa-link"></i> نسخ رابط التقرير</button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="copyReportText()" class="px-3.5 py-2 bg-blue-600 text-white rounded-xl text-xs font-black"><i class="fas fa-copy"></i> نسخ النص</button>
+                    <button onclick="window.print()" class="px-3.5 py-2 bg-slate-800 text-white rounded-xl text-xs font-black"><i class="fas fa-print"></i> طباعة</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة تأكيد مخصصة بدلاً من alert / confirm -->
+    <div id="customConfirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl overflow-hidden font-black">
+            <div class="bg-rose-700 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-black text-sm flex items-center gap-2"><i class="fas fa-exclamation-triangle text-amber-300"></i> تأكيد الإجراء</h3>
+                <button onclick="closeModal('customConfirmModal')" class="text-rose-200 hover:text-white"><i class="fas fa-times text-lg"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <p id="customConfirmMessage" class="text-xs text-slate-700 leading-relaxed"></p>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button onclick="closeModal('customConfirmModal')" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-xs font-black">إلغاء</button>
+                    <button id="customConfirmBtn" class="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black shadow-sm">تأكيد</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-14 left-5 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 transform translate-y-20 opacity-0 transition-all duration-300 z-[70] text-xs font-black border border-slate-700">
+        <i id="toastIcon" class="fas fa-check-circle text-emerald-400 text-base"></i>
+        <span id="toastMessage">تمت العملية بنجاح</span>
+    </div>
+
+    <script>
+        let students = [];
+        let allowedStudentsCache = [];
+        let currentReportStudent = null;
+        let db = null;
+        let customClasses = ['1/1', '1/2', '2/1', '2/2', '3/1', '3/2'];
+        let activeChartInstance = null;
+        let activeMainSectionIndex = 0;
+
+        // دالة توحيد الحروف العربية للترتيب الهجائي الدقيق (أ إ آ -> ا ، ة -> هـ ، ى -> ي)
+        function normalizeArabicForSort(str) {
+            return (str || '')
+                .trim()
+                .replace(/[\u064B-\u065F\u0670]/g, '') // إزالة التشكيل
+                .replace(/[أإآٱ]/g, 'ا')
+                .replace(/ى/g, 'ي')
+                .replace(/ة/g, 'ه')
+                .replace(/\s+/g, ' ');
+        }
+
+        function compareArabicNames(nameA, nameB) {
+            const normA = normalizeArabicForSort(nameA);
+            const normB = normalizeArabicForSort(nameB);
+            return normA.localeCompare(normB, 'ar', { sensitivity: 'base' });
+        }
+
+        function sortStudentsAlphabetically(list) {
+            if (!Array.isArray(list)) return [];
+            return [...list].sort((a, b) => compareArabicNames(a.name, b.name));
+        }
+
+        // ==========================================
+        // متغيرات ومنطق الساعة المتحركة ومؤقت الحصة العائم
+        // ==========================================
+        let floatingBadgeDragged = false;
+        let floatingBadgeHasCustomPos = false;
+        let lessonTimerTotalSeconds = 45 * 60;
+        let lessonTimerRemainingSeconds = 45 * 60;
+        let lessonTimerInterval = null;
+        let isLessonTimerRunning = false;
+        let isLessonTimerSoundEnabled = true;
+        let lessonAudioCtx = null;
+        let lessonTimerTargetTimeStr = '';
+
+        function updateLiveFloatingClock() {
+            const now = new Date();
+            let hours = now.getHours();
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+            const ampm = hours >= 12 ? 'م' : 'ص';
+            hours = hours % 12;
+            hours = hours ? hours : 12;
+            const hoursStr = String(hours).padStart(2, '0');
+
+            const floatingTimeEl = document.getElementById('floatingClockTime');
+            if (floatingTimeEl) floatingTimeEl.textContent = `${hoursStr}:${minutes}:${seconds} ${ampm}`;
+
+            const daysProper = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+            const dayName = daysProper[now.getDay()] || '';
+            const dateStr = now.toLocaleDateString('en-CA');
+            const floatingDateEl = document.getElementById('floatingClockDate');
+            if (floatingDateEl) floatingDateEl.textContent = `${dayName} • ${dateStr}`;
+        }
+
+        function clampFloatingBadgeToViewport() {
+            const badge = document.getElementById('floatingClockBadge');
+            if (!badge || !floatingBadgeHasCustomPos) return;
+            const margin = 10;
+            const rect = badge.getBoundingClientRect();
+            const width = rect.width || badge.offsetWidth || 120;
+            const height = rect.height || badge.offsetHeight || 56;
+
+            let left = parseFloat(badge.style.left);
+            let top = parseFloat(badge.style.top);
+            if (Number.isNaN(left) || Number.isNaN(top)) return;
+
+            const maxLeft = Math.max(margin, window.innerWidth - width - margin);
+            const maxTop = Math.max(margin, window.innerHeight - height - margin);
+
+            left = Math.min(Math.max(margin, left), maxLeft);
+            top = Math.min(Math.max(margin, top), maxTop);
+
+            badge.style.left = `${left}px`;
+            badge.style.top = `${top}px`;
+        }
+
+        function initDraggableFloatingClock() {
+            const badge = document.getElementById('floatingClockBadge');
+            if (!badge) return;
+
+            let isPointerDown = false;
+            let startX = 0;
+            let startY = 0;
+            let origLeft = 0;
+            let origTop = 0;
+
+            badge.addEventListener('pointerdown', (e) => {
+                if (e.target.closest('button') || e.target.closest('input')) return;
+                if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+                isPointerDown = true;
+                floatingBadgeDragged = false;
+                startX = e.clientX;
+                startY = e.clientY;
+
+                const rect = badge.getBoundingClientRect();
+                origLeft = rect.left;
+                origTop = rect.top;
+
+                if (!floatingBadgeHasCustomPos) {
+                    badge.style.right = 'auto';
+                    badge.style.bottom = 'auto';
+                    badge.style.left = `${origLeft}px`;
+                    badge.style.top = `${origTop}px`;
+                    floatingBadgeHasCustomPos = true;
+                }
+
+                badge.classList.add('is-dragging');
+
+                try {
+                    badge.setPointerCapture(e.pointerId);
+                } catch (err) {}
+            });
+
+            badge.addEventListener('pointermove', (e) => {
+                if (!isPointerDown) return;
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+
+                if (Math.hypot(dx, dy) > 6) {
+                    floatingBadgeDragged = true;
+                }
+
+                if (!floatingBadgeDragged) return;
+
+                const margin = 10;
+                const width = badge.offsetWidth || 120;
+                const height = badge.offsetHeight || 56;
+                const maxLeft = Math.max(margin, window.innerWidth - width - margin);
+                const maxTop = Math.max(margin, window.innerHeight - height - margin);
+
+                const nextLeft = Math.min(Math.max(margin, origLeft + dx), maxLeft);
+                const nextTop = Math.min(Math.max(margin, origTop + dy), maxTop);
+
+                badge.style.left = `${nextLeft}px`;
+                badge.style.top = `${nextTop}px`;
+            });
+
+            const finishDrag = (e) => {
+                if (!isPointerDown) return;
+                isPointerDown = false;
+                badge.classList.remove('is-dragging');
+                try {
+                    if (badge.hasPointerCapture && badge.hasPointerCapture(e.pointerId)) {
+                        badge.releasePointerCapture(e.pointerId);
+                    }
+                } catch (err) {}
+                if (floatingBadgeDragged) {
+                    setTimeout(() => {
+                        floatingBadgeDragged = false;
+                    }, 40);
+                }
+            };
+
+            badge.addEventListener('pointerup', finishDrag);
+            badge.addEventListener('pointercancel', finishDrag);
+            window.addEventListener('resize', clampFloatingBadgeToViewport, { passive: true });
+        }
+
+        function handleFloatingClockClick() {
+            if (floatingBadgeDragged) {
+                floatingBadgeDragged = false;
+                return;
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function computeRemainingSecondsToTargetClock(timeStr) {
+            if (!timeStr || !/^\d{2}:\d{2}$/.test(timeStr)) return null;
+            const [targetH, targetM] = timeStr.split(':').map((n) => parseInt(n, 10));
+            const now = new Date();
+            const targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), targetH, targetM, 0, 0);
+
+            if (targetDate.getTime() <= now.getTime()) {
+                targetDate.setDate(targetDate.getDate() + 1);
+            }
+
+            const diffSecs = Math.max(1, Math.floor((targetDate.getTime() - now.getTime()) / 1000));
+            return diffSecs;
+        }
+
+        function setLessonTimerTargetClock(timeStr) {
+            if (!timeStr) return;
+            lessonTimerTargetTimeStr = timeStr;
+            const inputEl = document.getElementById('lessonTimerTargetTimeInput');
+            if (inputEl && inputEl.value !== timeStr) {
+                inputEl.value = timeStr;
+            }
+
+            const diffSecs = computeRemainingSecondsToTargetClock(timeStr);
+            if (diffSecs === null) return;
+
+            if (isLessonTimerRunning) {
+                clearInterval(lessonTimerInterval);
+                lessonTimerInterval = null;
+                isLessonTimerRunning = false;
+            }
+
+            lessonTimerTotalSeconds = diffSecs;
+            lessonTimerRemainingSeconds = diffSecs;
+            const container = document.getElementById('floatingClockBadge');
+            if (container) container.classList.remove('timer-minute-pulse');
+            updateLessonTimerUI();
+            showToast(`تم ضبط نهاية الحصة على الساعة ${timeStr} • اضغط تشغيل للعدّ`, 'success');
+        }
+
+        function ensureLessonAudioContext() {
+            if (!lessonAudioCtx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    lessonAudioCtx = new AudioCtx();
+                }
+            }
+            if (lessonAudioCtx && lessonAudioCtx.state === 'suspended') {
+                lessonAudioCtx.resume().catch(() => {});
+            }
+        }
+
+        function playLessonTimerTone(kind = 'minute') {
+            if (!isLessonTimerSoundEnabled) return;
+            ensureLessonAudioContext();
+            if (!lessonAudioCtx) return;
+
+            try {
+                const now = lessonAudioCtx.currentTime;
+
+                if (kind === 'finish') {
+                    const bellBursts = 4;
+                    const burstStep = 0.42;
+
+                    for (let b = 0; b < bellBursts; b++) {
+                        const startT = now + b * burstStep;
+                        const bellFreqs = [880, 1318.5, 1760, 2637];
+
+                        bellFreqs.forEach((freq, fIdx) => {
+                            const osc = lessonAudioCtx.createOscillator();
+                            const gain = lessonAudioCtx.createGain();
+
+                            osc.type = fIdx % 2 === 0 ? 'triangle' : 'sine';
+                            osc.frequency.setValueAtTime(freq, startT);
+                            osc.frequency.linearRampToValueAtTime(freq * 1.015, startT + 0.08);
+                            osc.frequency.linearRampToValueAtTime(freq * 0.99, startT + 0.18);
+
+                            const peakGain = fIdx === 0 ? 0.34 : (0.22 / (fIdx + 1));
+                            gain.gain.setValueAtTime(0.001, startT);
+                            gain.gain.exponentialRampToValueAtTime(peakGain, startT + 0.015);
+                            gain.gain.exponentialRampToValueAtTime(0.0001, startT + 0.36);
+
+                            osc.connect(gain);
+                            gain.connect(lessonAudioCtx.destination);
+
+                            osc.start(startT);
+                            osc.stop(startT + 0.38);
+                        });
+                    }
+                    return;
+                }
+
+                if (kind === 'last_minute') {
+                    const alertNotes = [
+                        { freq: 783.99, offset: 0.0, dur: 0.16, gain: 0.24 },
+                        { freq: 1046.5, offset: 0.18, dur: 0.16, gain: 0.25 },
+                        { freq: 783.99, offset: 0.38, dur: 0.16, gain: 0.24 },
+                        { freq: 1046.5, offset: 0.56, dur: 0.26, gain: 0.28 }
+                    ];
+
+                    alertNotes.forEach((n) => {
+                        const osc = lessonAudioCtx.createOscillator();
+                        const gain = lessonAudioCtx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(n.freq, now + n.offset);
+
+                        gain.gain.setValueAtTime(0.001, now + n.offset);
+                        gain.gain.exponentialRampToValueAtTime(n.gain, now + n.offset + 0.02);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + n.offset + n.dur);
+
+                        osc.connect(gain);
+                        gain.connect(lessonAudioCtx.destination);
+                        osc.start(now + n.offset);
+                        osc.stop(now + n.offset + n.dur + 0.02);
+                    });
+                    return;
+                }
+
+                const notes = [659.25, 880];
+                notes.forEach((freq, idx) => {
+                    const osc = lessonAudioCtx.createOscillator();
+                    const gain = lessonAudioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+
+                    gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+                    gain.gain.exponentialRampToValueAtTime(0.16, now + idx * 0.14 + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.28);
+
+                    osc.connect(gain);
+                    gain.connect(lessonAudioCtx.destination);
+                    osc.start(now + idx * 0.14);
+                    osc.stop(now + idx * 0.14 + 0.3);
+                });
+            } catch (err) {
+                console.warn('Timer audio warning:', err);
+            }
+        }
+
+        function triggerTimerPulseEffect(durationMs = 3000) {
+            const container = document.getElementById('floatingClockBadge');
+            if (!container) return;
+            container.classList.add('timer-minute-pulse');
+            setTimeout(() => {
+                if (container && lessonTimerRemainingSeconds > 60) {
+                    container.classList.remove('timer-minute-pulse');
+                }
+            }, durationMs);
+        }
+
+        function updateLessonTimerUI() {
+            const displayEl = document.getElementById('lessonTimerDisplay');
+            const statusTextEl = document.getElementById('lessonTimerStatusText');
+            const pulseDotEl = document.getElementById('lessonTimerPulseDot');
+            const toggleBtn = document.getElementById('lessonTimerToggleBtn');
+            const playIcon = document.getElementById('lessonTimerPlayIcon');
+            const container = document.getElementById('floatingClockBadge');
+
+            if (!displayEl) return;
+
+            const mins = Math.floor(lessonTimerRemainingSeconds / 60);
+            const secs = lessonTimerRemainingSeconds % 60;
+            displayEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+            if (isLessonTimerRunning) {
+                playIcon.className = 'fa-solid fa-pause';
+                toggleBtn.className = 'w-7 h-7 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 flex items-center justify-center text-xs shadow transition shrink-0';
+                pulseDotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 timer-active-beat';
+
+                if (lessonTimerRemainingSeconds <= 60 && lessonTimerRemainingSeconds > 0) {
+                    statusTextEl.textContent = 'الدقيقة الأخيرة!';
+                    statusTextEl.className = 'text-[9px] font-black text-rose-300';
+                    displayEl.className = 'text-xs font-black text-rose-400 font-mono tracking-wider mt-1';
+                    container.classList.add('timer-minute-pulse');
+                } else {
+                    const totalDisplayMins = Math.ceil(lessonTimerRemainingSeconds / 60);
+                    statusTextEl.textContent = lessonTimerTargetTimeStr ? `حتى ${lessonTimerTargetTimeStr}` : `باقي ${totalDisplayMins} د`;
+                    statusTextEl.className = 'text-[9px] font-black text-emerald-300';
+                    displayEl.className = 'text-xs font-black text-amber-300 font-mono tracking-wider mt-1';
+                }
+            } else {
+                playIcon.className = 'fa-solid fa-play';
+                toggleBtn.className = 'w-7 h-7 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center text-xs shadow transition shrink-0';
+                pulseDotEl.className = 'w-1.5 h-1.5 rounded-full bg-slate-400';
+
+                if (lessonTimerRemainingSeconds === 0) {
+                    statusTextEl.textContent = 'انتهت الحصة';
+                    statusTextEl.className = 'text-[9px] font-black text-rose-400';
+                    displayEl.className = 'text-xs font-black text-rose-400 font-mono tracking-wider mt-1';
+                } else {
+                    statusTextEl.textContent = lessonTimerTargetTimeStr ? `إلى ${lessonTimerTargetTimeStr}` : 'زمن الحصة';
+                    statusTextEl.className = 'text-[9px] font-black text-slate-300';
+                    displayEl.className = 'text-xs font-black text-amber-300 font-mono tracking-wider mt-1';
+                    container.classList.remove('timer-minute-pulse');
+                }
+            }
+        }
+
+        function toggleLessonTimer() {
+            ensureLessonAudioContext();
+
+            if (isLessonTimerRunning) {
+                clearInterval(lessonTimerInterval);
+                lessonTimerInterval = null;
+                isLessonTimerRunning = false;
+                updateLessonTimerUI();
+                showToast('تم إيقاف عدّاد الحصة مؤقتاً', 'success');
+                return;
+            }
+
+            if (lessonTimerTargetTimeStr) {
+                const freshDiff = computeRemainingSecondsToTargetClock(lessonTimerTargetTimeStr);
+                if (freshDiff !== null) {
+                    lessonTimerTotalSeconds = freshDiff;
+                    lessonTimerRemainingSeconds = freshDiff;
+                }
+            } else if (lessonTimerRemainingSeconds <= 0) {
+                lessonTimerRemainingSeconds = lessonTimerTotalSeconds;
+            }
+
+            isLessonTimerRunning = true;
+            updateLessonTimerUI();
+            showToast('بدأ العدّاد التنازلي لزمن الحصة ⏱️', 'success');
+
+            lessonTimerInterval = setInterval(() => {
+                if (lessonTimerRemainingSeconds > 0) {
+                    lessonTimerRemainingSeconds -= 1;
+
+                    if (lessonTimerRemainingSeconds === 0) {
+                        clearInterval(lessonTimerInterval);
+                        lessonTimerInterval = null;
+                        isLessonTimerRunning = false;
+                        updateLessonTimerUI();
+                        triggerTimerPulseEffect(6000);
+                        playLessonTimerTone('finish');
+                        showToast('🔔 انتهى زمن الحصة! دقّ جرس النهاية', 'error');
+                        return;
+                    }
+
+                    if (lessonTimerRemainingSeconds % 60 === 0) {
+                        const remMins = Math.floor(lessonTimerRemainingSeconds / 60);
+                        triggerTimerPulseEffect(3500);
+                        if (remMins === 1) {
+                            playLessonTimerTone('last_minute');
+                            showToast('🚨 تنبيه: وصلنا إلى الدقيقة الأخيرة من الحصة!', 'error');
+                        } else {
+                            playLessonTimerTone('minute');
+                            showToast(`🔔 انتهت دقيقة • متبقي ${remMins} دقيقة على نهاية الحصة`, 'success');
+                        }
+                    }
+
+                    updateLessonTimerUI();
+                }
+            }, 1000);
+        }
+
+        function setLessonTimerDuration(minutesVal) {
+            const mins = Math.max(1, Math.min(180, parseInt(minutesVal, 10) || 45));
+            lessonTimerTargetTimeStr = '';
+            const inputEl = document.getElementById('lessonTimerMinutesInput');
+            if (inputEl) inputEl.value = mins;
+
+            if (isLessonTimerRunning) {
+                clearInterval(lessonTimerInterval);
+                lessonTimerInterval = null;
+                isLessonTimerRunning = false;
+            }
+            lessonTimerTotalSeconds = mins * 60;
+            lessonTimerRemainingSeconds = lessonTimerTotalSeconds;
+            const container = document.getElementById('floatingClockBadge');
+            if (container) container.classList.remove('timer-minute-pulse');
+            updateLessonTimerUI();
+        }
+
+        function resetLessonTimer() {
+            if (isLessonTimerRunning) {
+                clearInterval(lessonTimerInterval);
+                lessonTimerInterval = null;
+                isLessonTimerRunning = false;
+            }
+            if (lessonTimerTargetTimeStr) {
+                const freshDiff = computeRemainingSecondsToTargetClock(lessonTimerTargetTimeStr);
+                if (freshDiff !== null) {
+                    lessonTimerTotalSeconds = freshDiff;
+                    lessonTimerRemainingSeconds = freshDiff;
+                }
+            } else {
+                lessonTimerRemainingSeconds = lessonTimerTotalSeconds;
+            }
+            const container = document.getElementById('floatingClockBadge');
+            if (container) container.classList.remove('timer-minute-pulse');
+            updateLessonTimerUI();
+        }
+
+        function toggleLessonTimerSettings() {
+            const panel = document.getElementById('lessonTimerSettingsPanel');
+            if (!panel) return;
+            const willOpen = panel.classList.contains('hidden');
+            panel.classList.toggle('hidden');
+            if (willOpen && !lessonTimerTargetTimeStr) {
+                const timeInput = document.getElementById('lessonTimerTargetTimeInput');
+                if (timeInput && timeInput.value && !isLessonTimerRunning) {
+                    const previewDiff = computeRemainingSecondsToTargetClock(timeInput.value);
+                    if (previewDiff !== null) {
+                        lessonTimerTargetTimeStr = timeInput.value;
+                        lessonTimerTotalSeconds = previewDiff;
+                        lessonTimerRemainingSeconds = previewDiff;
+                        updateLessonTimerUI();
+                    }
+                }
+            }
+            clampFloatingBadgeToViewport();
+        }
+
+        function toggleLessonTimerSound() {
+            isLessonTimerSoundEnabled = !isLessonTimerSoundEnabled;
+            const iconEl = document.getElementById('lessonTimerSoundIcon');
+            const labelEl = document.getElementById('lessonTimerSoundLabel');
+            if (isLessonTimerSoundEnabled) {
+                ensureLessonAudioContext();
+                playLessonTimerTone('minute');
+                if (iconEl) iconEl.className = 'fa-solid fa-volume-high';
+                if (labelEl) labelEl.textContent = 'الصوت مفعل';
+            } else {
+                if (iconEl) iconEl.className = 'fa-solid fa-volume-xmark text-rose-400';
+                if (labelEl) labelEl.textContent = 'الصوت مكتوم';
+            }
+        }
+        // ==========================================
+
+        // إعدادات التحكم في أوقات دخول الطلاب والإيقاف
+        let accessSettings = {
+            portalEnabled: true,
+            timeWindowEnabled: false,
+            startTime: '07:30',
+            endTime: '14:00',
+            allowedDays: [0, 1, 2, 3, 4, 5, 6],
+            blockedClasses: [],
+            blockedEmails: [],
+            blockMessage: 'تم إيقاف دخول الطلاب حالياً بواسطة المعلم أو خارج أوقات الدخول المحددة.'
+        };
+        let draftBlockedEmails = [];
+
+        const weekDaysLabels = [
+            { val: 0, label: 'الأحد' },
+            { val: 1, label: 'الإثنين' },
+            { val: 2, label: 'الثلاثاء' },
+            { val: 3, label: 'الأربعاء' },
+            { val: 4, label: 'الخميس' },
+            { val: 5, label: 'الجمعة' },
+            { val: 6, label: 'السبت' }
+        ];
+
+        const columnColors = [
+            'bg-sky-50/80 text-sky-900 border-sky-200',      
+            'bg-emerald-50/80 text-emerald-900 border-emerald-200', 
+            'bg-amber-50/80 text-amber-900 border-amber-200',  
+            'bg-purple-50/80 text-purple-900 border-purple-200', 
+            'bg-rose-50/80 text-rose-900 border-rose-200',     
+            'bg-teal-50/80 text-teal-900 border-teal-200'      
+        ];
+
+        let twoRowsSectionsConfig = [
+            {
+                id: 'oral',
+                title: 'تقويمات شفهية وتحريرية',
+                maxTotal: 40,
+                icon: 'fa-microphone',
+                badgeClass: 'bg-blue-100 text-blue-900 border-blue-300',
+                columns: [
+                    { subTitle: 'صحة القراءة', slots: [
+                        { id: 'tilawah_1', title: 'الأولى', max: 10 },
+                        { id: 'tilawah_2', title: 'الثانية', max: 10 },
+                        { id: 'tilawah_3', title: 'الثالثة', max: 10 }
+                    ]},
+                    { subTitle: 'حفظ', slots: [
+                        { id: 'hifz_1', title: 'الأولى', max: 10 },
+                        { id: 'hifz_2', title: 'الثانية', max: 10 },
+                        { id: 'hifz_3', title: 'الثالثة', max: 10 }
+                    ]},
+                    { subTitle: 'تجويد', slots: [
+                        { id: 'tajweed_1', title: 'الأولى', max: 10 },
+                        { id: 'tajweed_2', title: 'الثانية', max: 10 },
+                        { id: 'tajweed_3', title: 'الثالثة', max: 10 }
+                    ]},
+                    { subTitle: 'ترتيل', slots: [
+                        { id: 'trtil_1', title: 'الأولى', max: 10 },
+                        { id: 'trtil_2', title: 'الثانية', max: 10 },
+                        { id: 'trtil_3', title: 'الثالثة', max: 10 }
+                    ]},
+                    { subTitle: 'اختبار قصير', slots: [
+                        { id: 'test1_1', title: 'الأولى', max: 5 },
+                        { id: 'test1_2', title: 'الثانية', max: 5 },
+                        { id: 'test1_3', title: 'الثالثة', max: 5 }
+                    ]},
+                    { subTitle: 'اختبار الفترة', slots: [
+                        { id: 'test2_1', title: 'الأولى', max: 15 },
+                        { id: 'test2_2', title: 'الثانية', max: 15 },
+                        { id: 'test2_3', title: 'الثالثة', max: 15 }
+                    ]}
+                ]
+            },
+            {
+                id: 'written',
+                title: 'المهام الأدائية والمشاركة والتفاعل',
+                maxTotal: 60,
+                icon: 'fa-tasks',
+                badgeClass: 'bg-indigo-100 text-indigo-900 border-indigo-300',
+                columns: [
+                    { subTitle: 'نشاط', slots: [
+                        { id: 'act_1', title: 'الأولى', max: 10 },
+                        { id: 'act_2', title: 'الثانية', max: 10 },
+                        { id: 'act_3', title: 'الثالثة', max: 10 }
+                    ]},
+                    { subTitle: 'مشاركة', slots: [
+                        { id: 'part_1', title: 'الأولى', max: 10 },
+                        { id: 'part_2', title: 'الثانية', max: 10 },
+                        { id: 'part_3', title: 'الثالثة', max: 10 }
+                    ]},
+                    { subTitle: 'واجبات', slots: [
+                        { id: 'hw_1', title: 'الأولى', max: 10 },
+                        { id: 'hw_2', title: 'الثانية', max: 10 },
+                        { id: 'hw_3', title: 'الثالثة', max: 10 }
+                    ]},
+                    { subTitle: 'بحوث', slots: [
+                        { id: 'res_1', title: 'الأولى', max: 10 },
+                        { id: 'res_2', title: 'الثانية', max: 10 },
+                        { id: 'res_3', title: 'الثالثة', max: 10 }
+                    ]}
+                ]
+            }
+        ];
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAJKKo_NfmOMA095ulSRDnwQvfHLeIz_s",
+            authDomain: "samy-28452.firebaseapp.com",
+            databaseURL: "https://samy-28452-default-rtdb.firebaseio.com",
+            projectId: "samy-28452",
+            storageBucket: "samy-28452.firebasestorage.app",
+            messagingSenderId: "248617107030",
+            appId: "1:248617107030:web:1a884c43c2461e24c945f7",
+            measurementId: "G-M0BB8TTD91"
+        };
+
+        // حفظ واسترجاع نسخة محلية فورية لضمان عدم ضياع العرض أبداً
+        function saveLocalBackup() {
+            try {
+                localStorage.setItem('samy_eval_backup_v1', JSON.stringify({
+                    students,
+                    classes: customClasses,
+                    sectionsConfig: twoRowsSectionsConfig,
+                    accessSettings
+                }));
+            } catch (e) {}
+        }
+
+        function loadLocalBackup() {
+            try {
+                const raw = localStorage.getItem('samy_eval_backup_v1');
+                if (!raw) return false;
+                const data = JSON.parse(raw);
+                if (Array.isArray(data.students) && data.students.length > 0) {
+                    students = sortStudentsAlphabetically(data.students);
+                }
+                if (Array.isArray(data.classes) && data.classes.length > 0) {
+                    customClasses = data.classes;
+                }
+                if (Array.isArray(data.sectionsConfig) && data.sectionsConfig.length > 0) {
+                    twoRowsSectionsConfig = data.sectionsConfig;
+                }
+                if (data.accessSettings) {
+                    accessSettings = Object.assign({}, accessSettings, data.accessSettings);
+                }
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function setCloudSyncStatus(statusType, text) {
+            const el = document.getElementById('cloudSyncIndicator');
+            if (!el) return;
+            if (statusType === 'ok') {
+                el.className = 'px-3.5 py-2 rounded-xl bg-emerald-950/70 border border-emerald-400/40 text-emerald-200 text-xs font-black flex items-center gap-2';
+                el.innerHTML = `<i class="fas fa-cloud-check text-emerald-400"></i><span>${text}</span>`;
+            } else if (statusType === 'error') {
+                el.className = 'px-3.5 py-2 rounded-xl bg-rose-950/70 border border-rose-400/40 text-rose-200 text-xs font-black flex items-center gap-2';
+                el.innerHTML = `<i class="fas fa-exclamation-triangle text-rose-400"></i><span>${text}</span>`;
+            } else {
+                el.className = 'px-3.5 py-2 rounded-xl bg-slate-900/50 border border-white/15 text-amber-200 text-xs font-black flex items-center gap-2';
+                el.innerHTML = `<i class="fas fa-spinner fa-spin text-amber-300"></i><span>${text}</span>`;
+            }
+        }
+
+        try {
+            if (!firebase.apps.length) {
+                firebase.initializeApp(firebaseConfig);
+            }
+            db = firebase.firestore();
+
+            firebase.auth().signInAnonymously().then(() => {
+                initCloudSync();
+            }).catch(err => {
+                console.warn("Auth fallback:", err);
+                initCloudSync();
+            });
+        } catch(e) {
+            console.warn("Firebase warning:", e);
+            setCloudSyncStatus('error', 'تعذر تهيئة الاتصال بالسحابة');
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            // تهيئة العرض فوراً من الذاكرة المحلية قبل انتظار استجابة الشبكة
+            loadLocalBackup();
+            populateClassOptions();
+            renderSectionTabs();
+            renderAccessStatusBanner();
+            renderTable();
+
+            updateLiveFloatingClock();
+            setInterval(updateLiveFloatingClock, 1000);
+            initDraggableFloatingClock();
+            updateLessonTimerUI();
+
+            const fixedBox = document.getElementById('fixedStudentLinkBox');
+            if (fixedBox) {
+                fixedBox.value = window.location.href.split('#')[0] + '#student';
+            }
+        });
+
+        function showCustomConfirm(message, onConfirm) {
+            document.getElementById('customConfirmMessage').innerText = message;
+            const btn = document.getElementById('customConfirmBtn');
+            btn.onclick = () => {
+                closeModal('customConfirmModal');
+                onConfirm();
+            };
+            document.getElementById('customConfirmModal').classList.remove('hidden');
+        }
+
+        function initCloudSync() {
+            if (!db) return;
+
+            db.collection("allowed_students").onSnapshot(snapshot => {
+                allowedStudentsCache = [];
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    allowedStudentsCache.push({
+                        email: doc.id,
+                        name: data.name || "طالب",
+                        className: data.className || ''
+                    });
+                });
+                allowedStudentsCache.sort((a, b) => compareArabicNames(a.name, b.name));
+                filterAllowedStudents('');
+            }, err => {
+                console.warn("allowed_students listener error:", err);
+            });
+
+            db.collection("app_data").doc("main_state").onSnapshot(async doc => {
+                if (doc.exists) {
+                    const data = doc.data();
+                    if (Array.isArray(data.students)) {
+                        students = sortStudentsAlphabetically(data.students);
+                    }
+                    if (Array.isArray(data.classes) && data.classes.length > 0) {
+                        customClasses = data.classes;
+                    }
+                    if (Array.isArray(data.sectionsConfig) && data.sectionsConfig.length > 0) {
+                        twoRowsSectionsConfig = data.sectionsConfig;
+                    }
+                    if (data.accessSettings) {
+                        accessSettings = Object.assign({}, accessSettings, data.accessSettings);
+                    }
+
+                    // إذا كانت قائمة الطلاب في main_state فارغة، نتحقق تلقائياً من allowed_students
+                    if (students.length === 0) {
+                        await tryAutoSeedFromAllowedStudents(false);
+                    }
+
+                    saveLocalBackup();
+                    populateClassOptions();
+                    renderSectionTabs();
+                    renderAccessStatusBanner();
+                    renderTable();
+                    checkUrlReportParam();
+                    setCloudSyncStatus('ok', `متصل بالسحابة • عدد الطلاب: ${students.length}`);
+                } else {
+                    // المستند غير موجود بعد: نجلب الأسماء من allowed_students أولاً قبل الحفظ
+                    await tryAutoSeedFromAllowedStudents(true);
+                    saveLocalBackup();
+                    populateClassOptions();
+                    renderSectionTabs();
+                    renderAccessStatusBanner();
+                    renderTable();
+                    checkUrlReportParam();
+                    setCloudSyncStatus('ok', `متصل بالسحابة • عدد الطلاب: ${students.length}`);
+                }
+            }, err => {
+                console.error("onSnapshot main_state error:", err);
+                db.collection("app_data").doc("main_state").get().then(async d => {
+                    if (d.exists) {
+                        const data = d.data();
+                        if (Array.isArray(data.students)) students = sortStudentsAlphabetically(data.students);
+                        if (Array.isArray(data.classes) && data.classes.length > 0) customClasses = data.classes;
+                        if (Array.isArray(data.sectionsConfig) && data.sectionsConfig.length > 0) twoRowsSectionsConfig = data.sectionsConfig;
+                        if (data.accessSettings) {
+                            accessSettings = Object.assign({}, accessSettings, data.accessSettings);
+                        }
+                    }
+                    if (students.length === 0) {
+                        await tryAutoSeedFromAllowedStudents(false);
+                    }
+                    saveLocalBackup();
+                    populateClassOptions();
+                    renderSectionTabs();
+                    renderAccessStatusBanner();
+                    renderTable();
+                    checkUrlReportParam();
+                    setCloudSyncStatus('ok', `تم التحميل • عدد الطلاب: ${students.length}`);
+                }).catch(e2 => {
+                    setCloudSyncStatus('error', 'تعذر قراءة بيانات السحابة (تحقق من الإنترنت)');
+                });
+            });
+        }
+
+        async function tryAutoSeedFromAllowedStudents(shouldSaveToCloud) {
+            if (!db) return;
+            try {
+                const snap = await db.collection("allowed_students").get();
+                if (!snap.empty) {
+                    let imported = [];
+                    snap.forEach(doc => {
+                        const d = doc.data();
+                        imported.push({
+                            id: 'std_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+                            name: d.name || "طالب",
+                            email: doc.id,
+                            className: d.className || customClasses[0] || '1/1',
+                            phone: d.phone || '',
+                            scores: {}
+                        });
+                    });
+                    if (imported.length > 0) {
+                        students = sortStudentsAlphabetically(imported);
+                        if (shouldSaveToCloud) {
+                            await saveAllToCloud(true);
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn("Auto-seed error:", e);
+            }
+        }
+
+        function checkStudentAccess(student) {
+            if (accessSettings.portalEnabled === false) {
+                return {
+                    allowed: false,
+                    reason: accessSettings.blockMessage || 'بوابة الطلاب متوقفة مؤقتاً بقرار من المعلم.'
+                };
+            }
+
+            if (student && student.email) {
+                const emailLower = student.email.trim().toLowerCase();
+                const blockedList = (accessSettings.blockedEmails || []).map(e => e.toLowerCase());
+                if (blockedList.includes(emailLower)) {
+                    return {
+                        allowed: false,
+                        reason: `تم إيقاف حساب الطالب (${student.name}) مؤقتاً من الدخول. يرجى مراجعة المعلم.`
+                    };
+                }
+            }
+
+            if (student && student.className) {
+                const blockedClasses = accessSettings.blockedClasses || [];
+                if (blockedClasses.includes(student.className)) {
+                    return {
+                        allowed: false,
+                        reason: `تم إيقاف دخول طلاب الفصل (${student.className}) حالياً.`
+                    };
+                }
+            }
+
+            if (accessSettings.timeWindowEnabled) {
+                const now = new Date();
+                const currentDay = now.getDay();
+                const allowedDays = accessSettings.allowedDays || [0, 1, 2, 3, 4, 5, 6];
+                if (!allowedDays.includes(currentDay)) {
+                    return {
+                        allowed: false,
+                        reason: `الدخول غير متاح اليوم (${weekDaysLabels.find(d => d.val === currentDay)?.label || ''}). ${accessSettings.blockMessage || ''}`
+                    };
+                }
+
+                const pad = n => String(n).padStart(2, '0');
+                const currentHHMM = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+                const startT = accessSettings.startTime || '00:00';
+                const endT = accessSettings.endTime || '23:59';
+
+                if (startT <= endT) {
+                    if (currentHHMM < startT || currentHHMM > endT) {
+                        return {
+                            allowed: false,
+                            reason: `الدخول مسموح فقط من الساعة (${startT}) إلى الساعة (${endT}). الوقت الحالي (${currentHHMM}) خارج الفترة المحددة.`
+                        };
+                    }
+                } else {
+                    if (currentHHMM < startT && currentHHMM > endT) {
+                        return {
+                            allowed: false,
+                            reason: `الدخول مسموح فقط من الساعة (${startT}) إلى الساعة (${endT}). الوقت الحالي (${currentHHMM}) خارج الفترة المحددة.`
+                        };
+                    }
+                }
+            }
+
+            return { allowed: true, reason: '' };
+        }
+
+        function renderAccessBlockedCard(reason) {
+            return `
+                <div class="p-6 bg-rose-50 border border-rose-200 rounded-2xl text-center space-y-2 font-black">
+                    <div class="w-12 h-12 bg-rose-100 text-rose-700 rounded-2xl mx-auto flex items-center justify-center text-xl">
+                        <i class="fas fa-lock"></i>
+                    </div>
+                    <div class="text-sm text-rose-900">تعذر الدخول أو عرض التقرير حالياً</div>
+                    <p class="text-xs text-rose-700 leading-relaxed">${reason}</p>
+                </div>
+            `;
+        }
+
+        function renderAccessStatusBanner() {
+            const summaryEl = document.getElementById('accessStatusSummary');
+            if (!summaryEl) return;
+
+            let parts = [];
+            if (accessSettings.portalEnabled === false) {
+                parts.push(`<span class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 border border-rose-200"><i class="fas fa-ban ml-1"></i> دخول الطلاب موقوف بالكامل</span>`);
+            } else {
+                parts.push(`<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-200"><i class="fas fa-check-circle ml-1"></i> دخول الطلاب مفتوح</span>`);
+            }
+
+            if (accessSettings.timeWindowEnabled) {
+                parts.push(`<span class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-900 border border-blue-200"><i class="fas fa-clock ml-1"></i> وقت الدخول: ${accessSettings.startTime} - ${accessSettings.endTime}</span>`);
+            } else {
+                parts.push(`<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200"><i class="fas fa-clock ml-1"></i> بدون تقييد زمني</span>`);
+            }
+
+            if ((accessSettings.blockedClasses || []).length > 0) {
+                parts.push(`<span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-200">فصول موقوفة: ${accessSettings.blockedClasses.join('، ')}</span>`);
+            }
+
+            if ((accessSettings.blockedEmails || []).length > 0) {
+                parts.push(`<span class="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-900 border border-purple-200">طلاب موقوفون: ${accessSettings.blockedEmails.length}</span>`);
+            }
+
+            summaryEl.innerHTML = parts.join('');
+        }
+
+        function openAccessControlModal() {
+            const enabledCb = document.getElementById('portalEnabledCheckbox');
+            const enabledLabel = document.getElementById('portalEnabledLabel');
+            enabledCb.checked = accessSettings.portalEnabled !== false;
+            const syncEnabledLabel = () => {
+                if (enabledCb.checked) {
+                    enabledLabel.textContent = 'مفتوح للطلاب';
+                    enabledLabel.className = 'text-xs font-black text-emerald-700';
+                } else {
+                    enabledLabel.textContent = 'موقوف الآن';
+                    enabledLabel.className = 'text-xs font-black text-rose-700';
+                }
+            };
+            enabledCb.onchange = syncEnabledLabel;
+            syncEnabledLabel();
+
+            document.getElementById('timeWindowEnabledCheckbox').checked = !!accessSettings.timeWindowEnabled;
+            document.getElementById('startTimeInput').value = accessSettings.startTime || '07:30';
+            document.getElementById('endTimeInput').value = accessSettings.endTime || '14:00';
+            document.getElementById('customBlockMessageInput').value = accessSettings.blockMessage || 'تم إيقاف دخول الطلاب حالياً بواسطة المعلم أو خارج أوقات الدخول المحددة.';
+
+            const activeDays = accessSettings.allowedDays || [0, 1, 2, 3, 4, 5, 6];
+            document.getElementById('allowedDaysContainer').innerHTML = weekDaysLabels.map(d => {
+                const checked = activeDays.includes(d.val) ? 'checked' : '';
+                return `
+                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer">
+                        <input type="checkbox" value="${d.val}" class="allowed-day-cb accent-blue-700" ${checked}>
+                        <span class="text-xs font-black text-slate-800">${d.label}</span>
+                    </label>
+                `;
+            }).join('');
+
+            const blockedCls = accessSettings.blockedClasses || [];
+            document.getElementById('blockedClassesContainer').innerHTML = customClasses.map(c => {
+                const checked = blockedCls.includes(c) ? 'checked' : '';
+                return `
+                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50/60 border border-rose-200 rounded-xl cursor-pointer">
+                        <input type="checkbox" value="${c}" class="blocked-class-cb accent-rose-600" ${checked}>
+                        <span class="text-xs font-black text-rose-900">إيقاف ${c}</span>
+                    </label>
+                `;
+            }).join('');
+
+            draftBlockedEmails = [...(accessSettings.blockedEmails || [])];
+            document.getElementById('blockedStudentsFilterInput').value = '';
+            renderBlockedStudentsList();
+
+            document.getElementById('accessControlModal').classList.remove('hidden');
+        }
+
+        function renderBlockedStudentsList() {
+            const container = document.getElementById('blockedStudentsListContainer');
+            const filterTerm = (document.getElementById('blockedStudentsFilterInput')?.value || '').trim().toLowerCase();
+
+            const list = sortStudentsAlphabetically(students).filter(st => {
+                if (!filterTerm) return true;
+                return (st.name && st.name.toLowerCase().includes(filterTerm)) ||
+                       (st.email && st.email.toLowerCase().includes(filterTerm)) ||
+                       (st.className && st.className.toLowerCase().includes(filterTerm));
+            });
+
+            if (list.length === 0) {
+                container.innerHTML = `<div class="p-3 text-center text-slate-400 text-xs">لا يوجد طلاب مطابقون</div>`;
+                return;
+            }
+
+            const blockedLower = draftBlockedEmails.map(e => e.toLowerCase());
+            container.innerHTML = list.map(st => {
+                const emailLower = (st.email || '').trim().toLowerCase();
+                const isBlocked = blockedLower.includes(emailLower);
+                return `
+                    <div class="flex items-center justify-between py-2 px-2 gap-2">
+                        <div>
+                            <div class="text-xs font-black text-slate-900">${st.name} <span class="text-[10px] text-blue-700">(${st.className || '1/1'})</span></div>
+                            <div class="text-[10px] text-slate-500 font-mono">${st.email}</div>
+                        </div>
+                        <button type="button" onclick="toggleStudentBlockDraft('${emailLower}')" class="px-3 py-1 rounded-lg text-[11px] font-black transition ${isBlocked ? 'bg-rose-600 text-white hover:bg-rose-700' : 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'}">
+                            ${isBlocked ? 'موقوف (إلغاء الإيقاف)' : 'مسموح (إيقاف)'}
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function toggleStudentBlockDraft(emailLower) {
+            if (!emailLower) return;
+            const idx = draftBlockedEmails.findIndex(e => e.toLowerCase() === emailLower);
+            if (idx >= 0) {
+                draftBlockedEmails.splice(idx, 1);
+            } else {
+                draftBlockedEmails.push(emailLower);
+            }
+            renderBlockedStudentsList();
+        }
+
+        async function saveAccessControlSettings() {
+            const portalEnabled = document.getElementById('portalEnabledCheckbox').checked;
+            const timeWindowEnabled = document.getElementById('timeWindowEnabledCheckbox').checked;
+            const startTime = document.getElementById('startTimeInput').value || '07:30';
+            const endTime = document.getElementById('endTimeInput').value || '14:00';
+            const blockMessage = document.getElementById('customBlockMessageInput').value.trim() || 'تم إيقاف دخول الطلاب حالياً بواسطة المعلم.';
+
+            const allowedDays = Array.from(document.querySelectorAll('.allowed-day-cb:checked')).map(cb => parseInt(cb.value, 10));
+            const blockedClasses = Array.from(document.querySelectorAll('.blocked-class-cb:checked')).map(cb => cb.value);
+
+            accessSettings = {
+                portalEnabled,
+                timeWindowEnabled,
+                startTime,
+                endTime,
+                allowedDays: allowedDays.length > 0 ? allowedDays : [0, 1, 2, 3, 4, 5, 6],
+                blockedClasses,
+                blockedEmails: [...draftBlockedEmails],
+                blockMessage
+            };
+
+            closeModal('accessControlModal');
+            renderAccessStatusBanner();
+            await saveAllToCloud();
+            showToast("تم حفظ إعدادات أوقات دخول وإيقاف الطلاب بنجاح!", "success");
+        }
+
+        let hasOpenedReportFromUrl = false;
+        function checkUrlReportParam() {
+            if (hasOpenedReportFromUrl) return;
+            const hash = window.location.hash;
+            if (hash.startsWith('#report=')) {
+                const targetEmail = decodeURIComponent(hash.replace('#report=', '')).trim().toLowerCase();
+                hasOpenedReportFromUrl = true;
+
+                let std = students.find(s => s.email && s.email.toLowerCase().trim() === targetEmail);
+                if (std) {
+                    const access = checkStudentAccess(std);
+                    if (!access.allowed) {
+                        const elementsToHide = ['mainNavbar', 'mainHeaderBanner', 'teacherView', 'studentView', 'mainFooter', 'directClassReportView', 'directChartReportView'];
+                        elementsToHide.forEach(id => {
+                            const el = document.getElementById(id);
+                            if (el) el.classList.add('hidden');
+                        });
+                        document.getElementById('globalBackToPlatformBtn').classList.remove('hidden');
+                        document.getElementById('directReportPrintArea').innerHTML = renderAccessBlockedCard(access.reason);
+                        document.getElementById('directStudentReportView').classList.remove('hidden');
+                        return;
+                    }
+                    renderDirectStudentReport(std);
+                } else if (db) {
+                    db.collection("app_data").doc("main_state").get().then(doc => {
+                        if (doc.exists) {
+                            const d = doc.data();
+                            if (d.students) students = sortStudentsAlphabetically(d.students);
+                            if (d.accessSettings) accessSettings = Object.assign({}, accessSettings, d.accessSettings);
+                            let foundStd = students.find(s => s.email && s.email.toLowerCase().trim() === targetEmail);
+                            if (foundStd) {
+                                const access = checkStudentAccess(foundStd);
+                                if (!access.allowed) {
+                                    const elementsToHide = ['mainNavbar', 'mainHeaderBanner', 'teacherView', 'studentView', 'mainFooter', 'directClassReportView', 'directChartReportView'];
+                                    elementsToHide.forEach(id => {
+                                        const el = document.getElementById(id);
+                                        if (el) el.classList.add('hidden');
+                                    });
+                                    document.getElementById('globalBackToPlatformBtn').classList.remove('hidden');
+                                    document.getElementById('directReportPrintArea').innerHTML = renderAccessBlockedCard(access.reason);
+                                    document.getElementById('directStudentReportView').classList.remove('hidden');
+                                    return;
+                                }
+                                renderDirectStudentReport(foundStd);
+                            } else {
+                                document.getElementById('directReportPrintArea').innerHTML = `
+                                    <div class="p-6 text-center text-rose-600 text-xs font-black">
+                                        عذراً، لم يتم العثور على سجل لهذا الطالب في النظام.
+                                    </div>`;
+                                document.getElementById('directStudentReportView').classList.remove('hidden');
+                            }
+                        }
+                    }).catch(err => {
+                        console.error(err);
+                    });
+                }
+            } else if (hash.startsWith('#class-report=')) {
+                const targetClass = decodeURIComponent(hash.replace('#class-report=', '')).trim();
+                hasOpenedReportFromUrl = true;
+
+                if (students.length === 0 && db) {
+                    db.collection("app_data").doc("main_state").get().then(doc => {
+                        if (doc.exists && doc.data().students) {
+                            students = sortStudentsAlphabetically(doc.data().students);
+                            renderDirectClassReport(targetClass);
+                        }
+                    }).catch(err => {
+                        console.error(err);
+                    });
+                } else {
+                    renderDirectClassReport(targetClass);
+                }
+            } else if (hash.startsWith('#chart-report=')) {
+                const targetClass = decodeURIComponent(hash.replace('#chart-report=', '')).trim();
+                hasOpenedReportFromUrl = true;
+
+                if (students.length === 0 && db) {
+                    db.collection("app_data").doc("main_state").get().then(doc => {
+                        if (doc.exists && doc.data().students) {
+                            students = sortStudentsAlphabetically(doc.data().students);
+                            renderDirectChartReport(targetClass);
+                        }
+                    }).catch(err => {
+                        console.error(err);
+                    });
+                } else {
+                    renderDirectChartReport(targetClass);
+                }
+            }
+        }
+
+        function backToPlatform(e) {
+            e.preventDefault();
+            history.pushState({}, '', window.location.pathname);
+            window.location.hash = '';
+            document.getElementById('globalBackToPlatformBtn').classList.add('hidden');
+            document.getElementById('directStudentReportView').classList.add('hidden');
+            document.getElementById('directClassReportView').classList.add('hidden');
+            document.getElementById('directChartReportView').classList.add('hidden');
+            document.getElementById('studentView').classList.add('hidden');
+            document.getElementById('mainNavbar').classList.remove('hidden');
+            document.getElementById('mainHeaderBanner').classList.remove('hidden');
+            document.getElementById('teacherView').classList.remove('hidden');
+            document.getElementById('mainFooter').classList.remove('hidden');
+            renderTable();
+        }
+
+        function getColumnMaxScore(slots) {
+            if (!slots || slots.length === 0) return 10;
+            const firstMax = parseFloat(slots[0].max);
+            return !isNaN(firstMax) && firstMax > 0 ? firstMax : 10;
+        }
+
+        function getAverageSlotScore(student, slots) {
+            let sum = 0;
+            let count = 0;
+            slots.forEach(slot => {
+                let rawVal = student.scores ? student.scores[slot.id] : undefined;
+                if (rawVal !== undefined && rawVal !== null && rawVal !== '') {
+                    let num = parseFloat(rawVal);
+                    if (!isNaN(num)) {
+                        sum += num;
+                        count++;
+                    }
+                }
+            });
+            if (count === 0) return 0;
+            return Math.round((sum / count) * 100) / 100;
+        }
+
+        function calculateCategoryTotals(student) {
+            let oralTotal = 0;
+            let writtenTotal = 0;
+            let sectionTotals = [];
+
+            twoRowsSectionsConfig.forEach((mainSec, idx) => {
+                let secSum = 0;
+                mainSec.columns.forEach(col => {
+                    secSum += getAverageSlotScore(student, col.slots);
+                });
+
+                secSum = Math.round(secSum * 100) / 100;
+                sectionTotals[idx] = secSum;
+
+                if (idx === 1 || mainSec.id === 'written' || mainSec.title.includes('المهام الأدائية')) {
+                    writtenTotal = secSum;
+                } else {
+                    oralTotal = secSum;
+                }
+            });
+
+            let grandTotal = Math.round((oralTotal + writtenTotal) * 100) / 100;
+            return { oralTotal, writtenTotal, grandTotal, sectionTotals };
+        }
+
+        function renderSectionTabs() {
+            const container = document.getElementById('sectionTabsContainer');
+            if (!container) return;
+
+            let html = '<span class="text-xs font-black text-slate-500 ml-1">عرض القسم في البطاقات:</span>';
+            twoRowsSectionsConfig.forEach((sec, idx) => {
+                let isActive = (activeMainSectionIndex === idx);
+                let btnClass = isActive 
+                    ? 'px-4 py-2 bg-blue-700 text-white rounded-xl text-xs font-black shadow-md flex items-center gap-2 transition' 
+                    : 'px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-black flex items-center gap-2 transition';
+                
+                html += `
+                    <button onclick="switchActiveSection(${idx})" class="${btnClass}">
+                        <i class="fas ${sec.icon || 'fa-folder'}"></i> ${sec.title}
+                    </button>
+                `;
+            });
+            container.innerHTML = html;
+        }
+
+        function switchActiveSection(idx) {
+            activeMainSectionIndex = idx;
+            renderSectionTabs();
+            renderTable();
+        }
+
+        function renderDirectStudentReport(std) {
+            const elementsToHide = ['mainNavbar', 'mainHeaderBanner', 'teacherView', 'studentView', 'mainFooter', 'directClassReportView', 'directChartReportView'];
+            elementsToHide.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+            document.getElementById('globalBackToPlatformBtn').classList.remove('hidden');
+
+            const totals = calculateCategoryTotals(std);
+            const pct = Math.round((totals.grandTotal / 100) * 100) || 0;
+
+            let reportHTML = `
+                <div class="text-center border-b pb-4 mb-4 font-black">
+                    <span class="text-xs font-black text-blue-900 bg-blue-50 px-3 py-1 rounded-full">ثانوية الأمير عبدالمجيد بن عبدالعزيز</span>
+                    <h2 class="text-xl font-black text-slate-900 mt-2">تقرير درجات الطالب: ${std.name}</h2>
+                    <p class="text-xs font-black text-slate-500">البريد: ${std.email} | الفصل: ${std.className || '1/1'}</p>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-custom border border-slate-200 overflow-hidden mb-4">
+                    <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between text-xs font-black">
+                        <span><i class="fas fa-user-graduate text-amber-400"></i> ملخص درجات الطالب التفصيلية (متوسط المحاولات المدخلة لكل فرع)</span>
+                        <span class="bg-amber-400/20 text-amber-300 px-3 py-1 rounded-lg border border-amber-400/30">المجموع الكلي النهائي: ${totals.grandTotal} / 100 (${pct}%)</span>
+                    </div>
+                    <div class="overflow-x-auto p-4 space-y-4">
+            `;
+
+            twoRowsSectionsConfig.forEach((mainSec, mIdx) => {
+                let secSum = totals.sectionTotals[mIdx] || 0;
+
+                reportHTML += `
+                    <div class="border border-slate-300 rounded-xl overflow-hidden">
+                        <div class="px-4 py-2 bg-slate-800 text-white font-black text-xs flex justify-between items-center">
+                            <span><i class="fas ${mainSec.icon || 'fa-book'} ml-1.5 text-amber-300"></i> ${mainSec.title}</span>
+                            <span class="bg-slate-900 px-3 py-1 rounded-lg text-amber-300 text-xs font-black">مجموع متوسطات القسم: ${secSum}</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 p-3 bg-slate-50">
+                `;
+
+                mainSec.columns.forEach((col, cIdx) => {
+                    let colColor = columnColors[cIdx % columnColors.length];
+                    let avg = getAverageSlotScore(std, col.slots);
+                    let colMax = getColumnMaxScore(col.slots);
+                    reportHTML += `
+                        <div class="p-3 rounded-xl border ${colColor} space-y-2">
+                            <div class="text-xs font-black border-b pb-1 mb-1 flex justify-between items-center">
+                                <span>${col.subTitle}</span>
+                                <span class="text-blue-900 bg-white px-2 py-0.5 rounded text-[11px] font-black shadow-2xs">المتوسط: ${avg} / ${colMax}</span>
+                            </div>
+                            <div class="space-y-1">
+                    `;
+                    col.slots.forEach(slot => {
+                        let slotMax = parseFloat(slot.max) || 10;
+                        let hasVal = std.scores && (std.scores[slot.id] !== undefined) && std.scores[slot.id] !== '';
+                        let scoreVal = hasVal ? std.scores[slot.id] : '-';
+                        reportHTML += `
+                            <div class="flex justify-between items-center text-xs bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+                                <span class="text-slate-600 font-black">${slot.title}</span>
+                                <span class="font-black text-slate-900">${scoreVal} ${hasVal ? `<span class="text-[10px] text-slate-400 font-normal">من ${slotMax}</span>` : '<span class="text-[10px] text-slate-400 font-normal">(غير مرصود)</span>'}</span>
+                            </div>
+                        `;
+                    });
+                    reportHTML += `</div></div>`;
+                });
+
+                reportHTML += `</div></div>`;
+            });
+
+            reportHTML += `</div></div>`;
+
+            document.getElementById('directReportPrintArea').innerHTML = reportHTML;
+            document.getElementById('directStudentReportView').classList.remove('hidden');
+        }
+
+        function renderDirectClassReport(className) {
+            const elementsToHide = ['mainNavbar', 'mainHeaderBanner', 'teacherView', 'studentView', 'mainFooter', 'directStudentReportView', 'directChartReportView'];
+            elementsToHide.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+            document.getElementById('globalBackToPlatformBtn').classList.remove('hidden');
+
+            document.getElementById('classReportBadge').innerText = `الفصل: ${className}`;
+            
+            const classStudents = sortStudentsAlphabetically(students.filter(s => (s.className || '1/1') === className));
+
+            let html = `
+                <div class="text-center border-b pb-4 mb-4 font-black">
+                    <span class="text-xs font-black text-blue-900 bg-blue-50 px-3 py-1 rounded-full">ثانوية الأمير عبدالمجيد بن عبدالعزيز</span>
+                    <h2 class="text-xl font-black text-slate-900 mt-2">تقرير درجات التقييم الشامل (متوسط المحاولات لكل فرع) - الفصل (${className})</h2>
+                    <p class="text-xs font-black text-slate-500">المعلم: د / سامي محمد العمر 🎓</p>
+                </div>
+            `;
+
+            if (classStudents.length === 0) {
+                html += `<div class="p-8 text-center text-slate-500 text-xs font-black">لا توجد سجلات طلاب مسجلة لهذا الفصل حالياً.</div>`;
+            } else {
+                html += `
+                    <div class="bg-white rounded-2xl shadow-custom border border-slate-200 overflow-hidden font-black">
+                        <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between text-xs font-black">
+                            <span class="flex items-center gap-2"><i class="fas fa-layer-group text-amber-400"></i> كشف درجات الفصل الكامل (${className})</span>
+                            <span class="bg-amber-400/20 text-amber-300 px-3 py-1 rounded-lg border border-amber-400/30">إجمالي طلاب الفصل: ${classStudents.length} طالب</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-right border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-slate-900 text-slate-200 text-[11px] font-black border-b-2 border-slate-700 text-center">
+                                        <th class="p-3 w-12 border-l border-slate-700">#</th>
+                                        <th class="p-3 text-right border-l border-slate-700 w-52">اسم الطالب والبريد</th>
+                `;
+
+                twoRowsSectionsConfig.forEach((mainSec, mIdx) => {
+                    let colorBg = mIdx === 0 ? 'bg-blue-950 text-white' : 'bg-indigo-950 text-white';
+                    html += `<th class="p-3 border-l border-slate-700 ${colorBg}" colspan="${mainSec.columns.length + 1}">${mainSec.title}</th>`;
+                });
+
+                html += `
+                                        <th class="p-3 bg-amber-950 text-amber-300 w-28 border-l border-slate-700">المجموع النهائي (من 100)</th>
+                                        <th class="p-3 bg-slate-800 text-white w-28">إجراءات</th>
+                                    </tr>
+                                    <tr class="bg-slate-800 text-slate-200 text-[10px] text-center font-black">
+                                        <th class="p-1.5 border-l border-slate-700"></th>
+                                        <th class="p-1.5 border-l border-slate-700"></th>
+                `;
+
+                twoRowsSectionsConfig.forEach(mainSec => {
+                    mainSec.columns.forEach((col, cIdx) => {
+                        let colColor = columnColors[cIdx % columnColors.length];
+                        let colMax = getColumnMaxScore(col.slots);
+                        html += `<th class="p-2 border-l border-slate-700 ${colColor}">${col.subTitle} (المتوسط من ${colMax})</th>`;
+                    });
+                    html += `<th class="p-2 border-l border-slate-700 bg-emerald-900 text-emerald-300">مجموع القسم</th>`;
+                });
+
+                html += `
+                                        <th class="p-1.5 border-l border-slate-700 bg-amber-900 text-amber-300">النهائي</th>
+                                        <th class="p-1.5 bg-slate-900 text-white no-print">عرض</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y-2 divide-slate-300 text-xs font-black">
+                `;
+
+                classStudents.forEach((st, idx) => {
+                    const totals = calculateCategoryTotals(st);
+                    let pct = Math.round((totals.grandTotal / 100) * 100) || 0;
+
+                    html += `
+                        <tr class="border-b-2 border-slate-300 hover:bg-slate-50 transition text-slate-900 font-black">
+                            <td class="p-3 text-center text-slate-500 font-black border-l border-slate-300">${idx + 1}</td>
+                            <td class="p-3 border-l border-slate-300 bg-blue-50/20">
+                                <div class="font-black text-slate-900 text-xs">${st.name}</div>
+                                <div class="text-[10px] text-slate-500 font-mono font-black">${st.email}</div>
+                            </td>
+                    `;
+
+                    twoRowsSectionsConfig.forEach((mainSec, mIdx) => {
+                        let subCellsHTML = '';
+                        mainSec.columns.forEach((col, cIdx) => {
+                            let colColor = columnColors[cIdx % columnColors.length];
+                            let avg = getAverageSlotScore(st, col.slots);
+                            let colMax = getColumnMaxScore(col.slots);
+                            subCellsHTML += `<td class="p-2 text-center border-l border-slate-300 ${colColor} font-black text-slate-900">${avg} / ${colMax}</td>`;
+                        });
+                        let secTotal = totals.sectionTotals[mIdx] || 0;
+                        subCellsHTML += `<td class="p-2 text-center border-l border-slate-300 bg-emerald-50 text-emerald-900 font-black">${secTotal}</td>`;
+                        html += subCellsHTML;
+                    });
+
+                    html += `
+                            <td class="p-2 text-center border-l border-slate-300 bg-amber-50/60 font-black text-amber-900 text-sm">
+                                ${totals.grandTotal} من 100 <span class="text-[10px] text-amber-800 font-black">(${pct}%)</span>
+                            </td>
+                            <td class="p-2 text-center bg-slate-50 no-print">
+                                <div class="flex items-center justify-center gap-1.5">
+                                    <button onclick="renderDirectStudentReportFromClass('${st.email}')" class="p-1.5 bg-blue-100 text-blue-700 hover:bg-blue-200 rounded-lg text-xs" title="تقرير الطالب التفصيلي"><i class="fas fa-file-invoice"></i></button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                html += `</tbody></table></div></div>`;
+            }
+
+            document.getElementById('directClassReportPrintArea').innerHTML = html;
+            document.getElementById('directClassReportView').classList.remove('hidden');
+        }
+
+        function renderDirectStudentReportFromClass(email) {
+            let std = students.find(s => s.email.toLowerCase() === email.toLowerCase());
+            if (std) {
+                renderDirectStudentReport(std);
+            }
+        }
+
+        function renderDirectChartReport(className) {
+            const elementsToHide = ['mainNavbar', 'mainHeaderBanner', 'teacherView', 'studentView', 'mainFooter', 'directStudentReportView', 'directClassReportView'];
+            elementsToHide.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+            document.getElementById('globalBackToPlatformBtn').classList.remove('hidden');
+            document.getElementById('chartReportBadge').innerText = `الفصل: ${className}`;
+
+            const classStudents = sortStudentsAlphabetically(students.filter(s => (s.className || '1/1') === className));
+
+            let levels = { excellent: [], veryGood: [], good: [], pass: [], fail: [] };
+
+            classStudents.forEach(st => {
+                const totals = calculateCategoryTotals(st);
+                let pct = Math.round((totals.grandTotal / 100) * 100) || 0;
+                st._pct = pct;
+                st._score = totals.grandTotal;
+
+                if (pct >= 90) levels.excellent.push(st);
+                else if (pct >= 80) levels.veryGood.push(st);
+                else if (pct >= 70) levels.good.push(st);
+                else if (pct >= 60) levels.pass.push(st);
+                else levels.fail.push(st);
+            });
+
+            let html = `
+                <div class="text-center border-b pb-4 font-black">
+                    <span class="text-xs font-black text-purple-900 bg-purple-50 px-3 py-1 rounded-full">ثانوية الأمير عبدالمجيد بن عبدالعزيز</span>
+                    <h2 class="text-xl font-black text-slate-900 mt-2">التقرير التحليلي البياني والمستويات للفصل (${className})</h2>
+                    <p class="text-xs font-black text-slate-500">إعداد وتصنيف المعلم: د / سامي محمد العمر 🎓</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-center bg-white p-6 rounded-2xl border border-slate-200 shadow-sm font-black">
+                    <div class="md:col-span-1 flex flex-col items-center justify-center">
+                        <div class="w-48 h-48 relative">
+                            <canvas id="classChartCanvas"></canvas>
+                        </div>
+                    </div>
+                    <div class="md:col-span-2 space-y-2">
+                        <h4 class="font-black text-xs text-slate-700 mb-3 border-b pb-1">📊 توزيع الطلاب حسب المستويات والألوان:</h4>
+                        
+                        <div class="flex items-center justify-between p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl">
+                            <span class="text-xs font-black text-emerald-900 flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-emerald-500"></span> ممتاز (90% - 100%)</span>
+                            <span class="text-xs font-black text-emerald-800 bg-white px-3 py-0.5 rounded-lg border border-emerald-200">${levels.excellent.length} طالب</span>
+                        </div>
+
+                        <div class="flex items-center justify-between p-2.5 bg-blue-50 border border-blue-200 rounded-xl">
+                            <span class="text-xs font-black text-blue-900 flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-blue-500"></span> جيد جداً (80% - 89%)</span>
+                            <span class="text-xs font-black text-blue-800 bg-white px-3 py-0.5 rounded-lg border border-blue-200">${levels.veryGood.length} طالب</span>
+                        </div>
+
+                        <div class="flex items-center justify-between p-2.5 bg-amber-50 border border-amber-200 rounded-xl">
+                            <span class="text-xs font-black text-amber-900 flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-500"></span> جيد (70% - 79%)</span>
+                            <span class="text-xs font-black text-amber-800 bg-white px-3 py-0.5 rounded-lg border border-amber-200">${levels.good.length} طالب</span>
+                        </div>
+
+                        <div class="flex items-center justify-between p-2.5 bg-orange-50 border border-orange-200 rounded-xl">
+                            <span class="text-xs font-black text-orange-900 flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-orange-500"></span> مقبول (60% - 69%)</span>
+                            <span class="text-xs font-black text-orange-800 bg-white px-3 py-0.5 rounded-lg border border-orange-200">${levels.pass.length} طالب</span>
+                        </div>
+
+                        <div class="flex items-center justify-between p-2.5 bg-rose-50 border border-rose-200 rounded-xl">
+                            <span class="text-xs font-black text-rose-900 flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-rose-500"></span> ضعيف / يحتاج متابعة (&lt; 60%)</span>
+                            <span class="text-xs font-black text-rose-800 bg-white px-3 py-0.5 rounded-lg border border-rose-200">${levels.fail.length} طالب</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-4 font-black">
+                    <h3 class="font-black text-sm text-slate-800 flex items-center gap-2"><i class="fas fa-list-ol text-purple-600"></i> قائمة طلاب الفصل مرتبين حسب المستوى:</h3>
+                    
+                    ${renderLevelGroup('🌟 الطلاب المتميزون (ممتاز)', levels.excellent, 'border-emerald-200 bg-emerald-500/10 text-emerald-900', 'bg-emerald-500 text-white')}
+                    ${renderLevelGroup('✨ الطلاب المتفوقون (جيد جداً)', levels.veryGood, 'border-blue-200 bg-blue-500/10 text-blue-900', 'bg-blue-500 text-white')}
+                    ${renderLevelGroup('👍 مستوى (جيد)', levels.good, 'border-amber-200 bg-amber-500/10 text-amber-900', 'bg-amber-500 text-white')}
+                    ${renderLevelGroup('⚠️ مستوى (مقبول)', levels.pass, 'border-orange-200 bg-orange-500/10 text-orange-900', 'bg-orange-500 text-white')}
+                    ${renderLevelGroup('🔴 طلاب يحتاجون متابعة وتكثيف (ضعيف)', levels.fail, 'border-rose-200 bg-rose-500/10 text-rose-900', 'bg-rose-500 text-white')}
+                </div>
+            `;
+
+            document.getElementById('directChartReportPrintArea').innerHTML = html;
+            document.getElementById('directChartReportView').classList.remove('hidden');
+
+            setTimeout(() => {
+                const ctx = document.getElementById('classChartCanvas');
+                if (ctx) {
+                    if (activeChartInstance) activeChartInstance.destroy();
+                    activeChartInstance = new Chart(ctx, {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['ممتاز', 'جيد جداً', 'جيد', 'مقبول', 'ضعيف'],
+                            datasets: [{
+                                data: [levels.excellent.length, levels.veryGood.length, levels.good.length, levels.pass.length, levels.fail.length],
+                                backgroundColor: ['#10b981', '#3b82f6', '#f59e0b', '#f97316', '#f43f5e']
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } }
+                        }
+                    });
+                }
+            }, 100);
+        }
+
+        function renderLevelGroup(title, list, groupStyle, badgeStyle) {
+            if (!list || list.length === 0) return '';
+            let html = `
+                <div class="border rounded-2xl overflow-hidden shadow-sm font-black">
+                    <div class="px-4 py-2.5 font-black text-xs border-b flex justify-between items-center ${groupStyle}">
+                        <span>${title}</span>
+                        <span class="px-2 py-0.5 rounded-lg text-[10px] font-black ${badgeStyle}">${list.length} طالب</span>
+                    </div>
+                    <div class="p-3 bg-white grid grid-cols-1 sm:grid-cols-2 gap-2">
+            `;
+            list.forEach(st => {
+                html += `
+                    <div class="p-2.5 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between text-xs">
+                        <div>
+                            <div class="font-black text-slate-800">${st.name}</div>
+                            <div class="text-[10px] text-slate-400 font-mono">${st.email}</div>
+                        </div>
+                        <div class="text-right">
+                            <span class="font-black text-slate-900">${st._score} من 100</span>
+                            <div class="text-[10px] font-black text-slate-500">(${st._pct}%)</div>
+                        </div>
+                    </div>
+                `;
+            });
+            html += `</div></div>`;
+            return html;
+        }
+
+        function openClassReportModal(mode) {
+            document.getElementById('selectedReportMode').value = mode;
+            const select = document.getElementById('reportClassSelect');
+            const btn = document.getElementById('btnExecuteReportAction');
+            const title = document.getElementById('reportModalTitle');
+
+            let html = '';
+            customClasses.forEach(c => {
+                html += `<option value="${c}">${c}</option>`;
+            });
+            select.innerHTML = html;
+
+            const currentFilter = document.getElementById('classFilter').value;
+            if (currentFilter && currentFilter !== 'all') {
+                select.value = currentFilter;
+            }
+
+            if (mode === 'table') {
+                title.innerHTML = '<i class="fas fa-table text-amber-400"></i> كشف الفصل الشامل التفصيلي';
+                btn.className = 'w-full py-2.5 bg-blue-700 text-white rounded-xl text-xs font-black shadow-sm';
+                btn.innerText = 'عرض الكشف الشامل';
+            } else if (mode === 'table-link') {
+                title.innerHTML = '<i class="fas fa-link text-amber-400"></i> نسخ رابط الكشف للمدير';
+                btn.className = 'w-full py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-black shadow-sm';
+                btn.innerText = 'نسخ رابط الكشف للمدير 📋';
+            } else if (mode === 'chart') {
+                title.innerHTML = '<i class="fas fa-chart-pie text-amber-400"></i> التقرير البياني والمستويات 📊';
+                btn.className = 'w-full py-2.5 bg-purple-700 text-white rounded-xl text-xs font-black shadow-sm';
+                btn.innerText = 'عرض التقرير البياني';
+            } else if (mode === 'chart-link') {
+                title.innerHTML = '<i class="fas fa-share-alt text-amber-400"></i> نسخ رابط البياني للمدير 📊';
+                btn.className = 'w-full py-2.5 bg-purple-800 text-white rounded-xl text-xs font-black shadow-sm';
+                btn.innerText = 'نسخ رابط التقرير البياني للمدير 📋';
+            }
+
+            document.getElementById('classReportModal').classList.remove('hidden');
+        }
+
+        function executeSelectedReportAction() {
+            const mode = document.getElementById('selectedReportMode').value;
+            const className = document.getElementById('reportClassSelect').value;
+            closeModal('classReportModal');
+
+            const baseUrl = window.location.href.split('#')[0];
+
+            if (mode === 'table') {
+                renderDirectClassReport(className);
+            } else if (mode === 'table-link') {
+                const reportUrl = `${baseUrl}#class-report=${encodeURIComponent(className)}`;
+                copyToClipboardFallback(reportUrl, `تم نسخ رابط الكشف الشامل للفصل (${className}) للمدير بنجاح! 📋`);
+            } else if (mode === 'chart') {
+                renderDirectChartReport(className);
+            } else if (mode === 'chart-link') {
+                const chartUrl = `${baseUrl}#chart-report=${encodeURIComponent(className)}`;
+                copyToClipboardFallback(chartUrl, `تم نسخ رابط التقرير البياني للفصل (${className}) للمدير بنجاح! 📊📋`);
+            }
+        }
+
+        function openManageSectionsModal() {
+            renderSectionsEditor();
+            document.getElementById('manageSectionsModal').classList.remove('hidden');
+        }
+
+        function renderSectionsEditor() {
+            const container = document.getElementById('sectionsConfigEditorContainer');
+            let html = '';
+            twoRowsSectionsConfig.forEach((mainSec, mIdx) => {
+                html += `
+                    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3 font-black" id="mainSecCard_${mIdx}">
+                        <div class="flex items-center justify-between gap-2 border-b pb-2">
+                            <div class="flex items-center gap-2 flex-1">
+                                <span class="text-xs font-black text-slate-500">القسم ${mIdx+1}:</span>
+                                <input type="text" id="mainTitle_${mIdx}" value="${mainSec.title}" class="px-3 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-black flex-1">
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-black text-slate-500">المجموع المستهدف:</span>
+                                <input type="number" id="mainMax_${mIdx}" value="${mainSec.maxTotal}" class="w-16 px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-black text-center">
+                                <button onclick="removeMainSection(${mIdx})" class="px-2.5 py-1 bg-rose-100 text-rose-700 hover:bg-rose-200 rounded-lg text-xs font-black" title="حذف القسم الرئيسي"><i class="fas fa-trash"></i></button>
+                            </div>
+                        </div>
+                        <div class="space-y-3 pr-2" id="subSectionsContainer_${mIdx}">
+                `;
+
+                mainSec.columns.forEach((col, cIdx) => {
+                    html += `
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2" id="subSecCard_${mIdx}_${cIdx}">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 flex-1">
+                                    <span class="text-[11px] font-black text-indigo-900">الفرعي ${cIdx+1}:</span>
+                                    <input type="text" id="subTitle_${mIdx}_${cIdx}" value="${col.subTitle}" class="px-2 py-1 bg-white border border-slate-200 rounded text-xs font-black flex-1">
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <button onclick="addSubSectionSlot(${mIdx}, ${cIdx})" class="px-2 py-1 bg-blue-600 text-white hover:bg-blue-700 rounded text-[10px] font-black"><i class="fas fa-plus"></i> محاولة</button>
+                                    <button onclick="removeSubSection(${mIdx}, ${cIdx})" class="px-2 py-1 bg-rose-100 text-rose-700 hover:bg-rose-200 rounded text-[10px] font-black"><i class="fas fa-trash"></i></button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-slate-200/60" id="slotsContainer_${mIdx}_${cIdx}">
+                    `;
+
+                    col.slots.forEach((slot, sIdx) => {
+                        let uniqueSlotId = slot.id || `slot_${mIdx}_${cIdx}_${sIdx}_${Date.now()}`;
+                        html += `
+                            <div class="bg-white p-2 rounded border border-slate-100 space-y-1 relative" id="slotCard_${mIdx}_${cIdx}_${sIdx}">
+                                <div class="flex justify-between items-center text-[9px] font-black text-slate-500">
+                                    <span>المحاولة ${sIdx+1}:</span>
+                                    <button onclick="removeSlot(${mIdx}, ${cIdx}, ${sIdx})" class="text-rose-500 hover:text-rose-700"><i class="fas fa-times"></i></button>
+                                </div>
+                                <div class="flex gap-1">
+                                    <input type="text" id="slotTitle_${mIdx}_${cIdx}_${sIdx}" value="${slot.title}" class="w-1/2 px-1 py-0.5 bg-slate-50 border rounded text-[10px] font-black text-center" placeholder="المسمى">
+                                    <input type="number" id="slotMax_${mIdx}_${cIdx}_${sIdx}" value="${slot.max}" class="w-1/2 px-1 py-0.5 bg-slate-50 border rounded text-[10px] font-black text-center" placeholder="الدرجة">
+                                    <input type="hidden" id="slotId_${mIdx}_${cIdx}_${sIdx}" value="${uniqueSlotId}">
+                                </div>
+                            </div>
+                        `;
+                    });
+
+                    html += `</div></div>`;
+                });
+
+                html += `</div>
+                    <div class="pt-2">
+                        <button onclick="addSubSection(${mIdx})" class="px-3 py-1.5 bg-purple-600 text-white hover:bg-purple-700 rounded-lg text-xs font-black"><i class="fas fa-plus"></i> إضافة قسم فرعي جديد</button>
+                    </div>
+                </div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        function addNewMainSection() {
+            collectDataFromSectionsEditor();
+            twoRowsSectionsConfig.push({
+                id: 'sec_' + Date.now(),
+                title: 'قسم رئيسي جديد',
+                maxTotal: 20,
+                icon: 'fa-folder',
+                badgeClass: 'bg-emerald-50/80 text-emerald-900 border-emerald-200',
+                columns: [
+                    { subTitle: 'العنصر الأول', slots: [
+                        { id: 'slot_' + Date.now() + '_1', title: 'الأولى', max: 10 }
+                    ]}
+                ]
+            });
+            renderSectionsEditor();
+        }
+
+        function removeMainSection(mIdx) {
+            collectDataFromSectionsEditor();
+            if (twoRowsSectionsConfig.length <= 1) {
+                showToast("يجب الإبقاء على قسم رئيسي واحد على الأقل.", "error");
+                return;
+            }
+            twoRowsSectionsConfig.splice(mIdx, 1);
+            renderSectionsEditor();
+        }
+
+        function addSubSection(mIdx) {
+            collectDataFromSectionsEditor();
+            twoRowsSectionsConfig[mIdx].columns.push({
+                subTitle: 'عنصر جديد',
+                slots: [
+                    { id: 'slot_' + Date.now() + '_1', title: 'الأولى', max: 10 }
+                ]
+            });
+            renderSectionsEditor();
+        }
+
+        function removeSubSection(mIdx, cIdx) {
+            collectDataFromSectionsEditor();
+            if (twoRowsSectionsConfig[mIdx].columns.length <= 1) {
+                showToast("يجب الإبقاء على عنصر فرعي واحد على الأقل في القسم.", "error");
+                return;
+            }
+            twoRowsSectionsConfig[mIdx].columns.splice(cIdx, 1);
+            renderSectionsEditor();
+        }
+
+        function addSubSectionSlot(mIdx, cIdx) {
+            collectDataFromSectionsEditor();
+            let sCount = twoRowsSectionsConfig[mIdx].columns[cIdx].slots.length + 1;
+            let namesMap = ['', 'الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة'];
+            twoRowsSectionsConfig[mIdx].columns[cIdx].slots.push({
+                id: 'slot_' + Date.now() + '_' + sCount,
+                title: namesMap[sCount] || `محاولة ${sCount}`,
+                max: 10
+            });
+            renderSectionsEditor();
+        }
+
+        function removeSlot(mIdx, cIdx, sIdx) {
+            collectDataFromSectionsEditor();
+            if (twoRowsSectionsConfig[mIdx].columns[cIdx].slots.length <= 1) {
+                showToast("يجب الإبقاء على محاولة واحدة على الأقل في العنصر الفرعي.", "error");
+                return;
+            }
+            twoRowsSectionsConfig[mIdx].columns[cIdx].slots.splice(sIdx, 1);
+            renderSectionsEditor();
+        }
+
+        function collectDataFromSectionsEditor() {
+            twoRowsSectionsConfig.forEach((mainSec, mIdx) => {
+                let mTitleEl = document.getElementById(`mainTitle_${mIdx}`);
+                let mMaxEl = document.getElementById(`mainMax_${mIdx}`);
+                if (mTitleEl) mainSec.title = mTitleEl.value.trim();
+                if (mMaxEl) mainSec.maxTotal = parseFloat(mMaxEl.value) || 0;
+
+                mainSec.columns.forEach((col, cIdx) => {
+                    let sTitleEl = document.getElementById(`subTitle_${mIdx}_${cIdx}`);
+                    if (sTitleEl) col.subTitle = sTitleEl.value.trim();
+
+                    col.slots.forEach((slot, sIdx) => {
+                        let stTitleEl = document.getElementById(`slotTitle_${mIdx}_${cIdx}_${sIdx}`);
+                        let stMaxEl = document.getElementById(`slotMax_${mIdx}_${cIdx}_${sIdx}`);
+                        let stIdEl = document.getElementById(`slotId_${mIdx}_${cIdx}_${sIdx}`);
+                        if (stTitleEl) slot.title = stTitleEl.value.trim();
+                        if (stMaxEl) slot.max = parseFloat(stMaxEl.value) || 0;
+                        if (stIdEl && stIdEl.value) slot.id = stIdEl.value;
+                    });
+                });
+            });
+        }
+
+        async function saveSectionsConfigFromModal() {
+            collectDataFromSectionsEditor();
+            closeModal('manageSectionsModal');
+            renderSectionTabs();
+            renderTable();
+            await saveAllToCloud();
+            showToast("تم تحديث وحفظ الأقسام والمحاولات بنجاح! 🚀", "success");
+        }
+
+        function toggleDropdown(dropdownId, event) {
+            event.stopPropagation();
+            const dropdowns = ['studentsDropdown', 'settingsDropdown', 'deleteDropdown', 'reportsDropdown'];
+            dropdowns.forEach(id => {
+                const el = document.getElementById(id);
+                if (id === dropdownId) {
+                    el.classList.toggle('hidden');
+                } else {
+                    el.classList.add('hidden');
+                }
+            });
+        }
+
+        function closeAllDropdowns(event) {
+            const dropdowns = ['studentsDropdown', 'settingsDropdown', 'deleteDropdown', 'reportsDropdown'];
+            dropdowns.forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            const resList = document.getElementById('searchResultsList');
+            if (resList) resList.classList.add('hidden');
+        }
+
+        function switchMode(mode) {
+            const teacherView = document.getElementById('teacherView');
+            const studentView = document.getElementById('studentView');
+            const btnT = document.getElementById('btnNavTeacher');
+            const btnS = document.getElementById('btnNavStudent');
+
+            if (mode === 'teacher') {
+                teacherView.classList.remove('hidden');
+                studentView.classList.add('hidden');
+                btnT.className = "px-4 py-1.5 rounded-lg bg-blue-700 text-white transition flex items-center gap-2";
+                btnS.className = "px-4 py-1.5 rounded-lg text-slate-300 hover:text-white transition flex items-center gap-2";
+                history.pushState({}, '', window.location.pathname);
+                document.getElementById('globalBackToPlatformBtn').classList.add('hidden');
+            } else {
+                teacherView.classList.add('hidden');
+                studentView.classList.remove('hidden');
+                btnS.className = "px-4 py-1.5 rounded-lg bg-blue-700 text-white transition flex items-center gap-2";
+                btnT.className = "px-4 py-1.5 rounded-lg text-slate-300 hover:text-white transition flex items-center gap-2";
+                history.pushState({}, '', '#student');
+                document.getElementById('globalBackToPlatformBtn').classList.add('hidden');
+            }
+        }
+
+        function selectStudentFromSearch(email) {
+            const item = allowedStudentsCache.find(i => i.email === email);
+            if (item) {
+                document.getElementById('stdNameInput').value = item.name;
+                document.getElementById('stdEmailInput').value = item.email;
+                document.getElementById('allowedSearchInput').value = item.name;
+                document.getElementById('searchResultsList').classList.add('hidden');
+            }
+        }
+
+        function filterAllowedStudents(term) {
+            const resList = document.getElementById('searchResultsList');
+            if (!resList) return;
+            
+            const cleanTerm = (term || '').trim().toLowerCase();
+            if (!cleanTerm) {
+                resList.classList.add('hidden');
+                return;
+            }
+
+            const filtered = allowedStudentsCache.filter(st => 
+                (st.name && st.name.toLowerCase().includes(cleanTerm)) || 
+                (st.email && st.email.toLowerCase().includes(cleanTerm))
+            );
+
+            if (filtered.length === 0) {
+                resList.innerHTML = '<div class="p-3 text-center text-xs text-slate-400 font-black">لا توجد نتائج مطابقة في السحابة</div>';
+            } else {
+                let html = '';
+                filtered.forEach(item => {
+                    html += `
+                        <div onclick="selectStudentFromSearch('${item.email}')" class="p-2.5 hover:bg-blue-50 cursor-pointer text-xs font-black text-slate-800 flex justify-between items-center transition">
+                            <span>${item.name}</span>
+                            <span class="text-[10px] text-slate-400 font-mono">${item.email}</span>
+                        </div>`;
+                });
+                resList.innerHTML = html;
+            }
+            resList.classList.remove('hidden');
+        }
+
+        async function importAllAllowedFromCloud() {
+            if (!db) {
+                showToast("جاري الاتصال بالسحابة...", "error");
+                return;
+            }
+
+            try {
+                const snap = await db.collection("allowed_students").get();
+                let addedCount = 0;
+
+                if (snap.empty) {
+                    showToast("قائمة السحابة (allowed_students) فارغة حالياً.", "error");
+                    return;
+                }
+
+                snap.forEach(doc => {
+                    const data = doc.data();
+                    const email = doc.id;
+                    const name = data.name || "طالب";
+
+                    let exists = students.find(s => s.email && s.email.toLowerCase() === email.toLowerCase());
+                    if (!exists) {
+                        students.push({
+                            id: 'std_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+                            name: name,
+                            email: email,
+                            className: data.className || customClasses[0] || '1/1',
+                            phone: data.phone || '',
+                            scores: {}
+                        });
+                        addedCount++;
+                    }
+                });
+
+                students = sortStudentsAlphabetically(students);
+                populateClassOptions();
+                renderTable();
+                await saveAllToCloud();
+
+                if (addedCount > 0) {
+                    showToast(`تم سحب واستيراد ${addedCount} طالب من السحابة بنجاح! 🎉`, "success");
+                } else {
+                    showToast(`جميع طلاب السحابة (${snap.size}) معروضون بالفعل.`, "success");
+                }
+            } catch(e) {
+                console.error(e);
+                showToast("تعذر جلب الطلاب من السحابة.", "error");
+            }
+        }
+
+        function renderTable() {
+            const container = document.getElementById('studentsCardsContainer');
+            const emptyState = document.getElementById('table-empty-state');
+            const searchVal = document.getElementById('searchInput').value.trim().toLowerCase();
+            const classVal = document.getElementById('classFilter').value;
+
+            if (activeMainSectionIndex >= twoRowsSectionsConfig.length) {
+                activeMainSectionIndex = 0;
+            }
+
+            const currentSec = twoRowsSectionsConfig[activeMainSectionIndex] || twoRowsSectionsConfig[0];
+
+            document.getElementById('activeSectionTitleText').innerHTML = `<i class="fas ${currentSec.icon || 'fa-folder'} text-amber-300"></i> القسم النشط: ${currentSec.title}`;
+            document.getElementById('activeSectionBadgeText').innerText = `متوسط المحاولات المدخلة حسب الدرجة العظمى لكل فرع`;
+
+            const filteredStudents = sortStudentsAlphabetically(students.filter(st => {
+                const matchSearch = !searchVal || (st.name && st.name.toLowerCase().includes(searchVal)) || (st.email && st.email.toLowerCase().includes(searchVal));
+                const matchClass = (classVal === 'all') || ((st.className || '1/1') === classVal);
+                return matchSearch && matchClass;
+            }));
+
+            if (filteredStudents.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            let cardsHTML = '';
+            filteredStudents.forEach((st, idx) => {
+                const totals = calculateCategoryTotals(st);
+                let pct = Math.round((totals.grandTotal / 100) * 100) || 0;
+                let currentSecSum = totals.sectionTotals[activeMainSectionIndex] || 0;
+
+                cardsHTML += `
+                    <div class="bg-white rounded-3xl p-6 shadow-custom border-2 border-slate-200/85 transition-all hover:border-blue-300 hover:shadow-xl space-y-5 my-6">
+                        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                            <div class="flex items-center gap-3.5">
+                                <div class="w-12 h-12 bg-blue-900 text-amber-300 rounded-2xl flex items-center justify-center font-black text-sm shadow-inner border border-blue-800">
+                                    ${idx + 1}
+                                </div>
+                                <div>
+                                    <div class="font-black text-slate-900 text-base md:text-lg">${st.name}</div>
+                                    <div class="text-xs text-slate-500 font-mono font-black">${st.email}</div>
+                                </div>
+                            </div>
+                            
+                            <div class="flex items-center gap-3 flex-wrap">
+                                <span class="px-3.5 py-1.5 bg-blue-50 text-blue-900 rounded-xl border border-blue-200 text-xs font-black shadow-2xs">
+                                    <i class="fas fa-layer-group text-blue-600 ml-1"></i> الفصل: ${st.className || '1/1'}
+                                </span>
+                                <span class="px-3.5 py-1.5 bg-indigo-50 text-indigo-900 rounded-xl border border-indigo-200 text-xs font-black shadow-2xs">
+                                    مجموع متوسط القسم: <span class="text-indigo-700 font-black">${currentSecSum}</span>
+                                </span>
+                                <span class="px-3.5 py-1.5 bg-amber-50 text-amber-900 rounded-xl border border-amber-200 text-xs font-black shadow-2xs">
+                                    المجموع النهائي الكلي: <span class="text-amber-700 font-black">${totals.grandTotal}</span> من 100 (${pct}%)
+                                </span>
+
+                                <div class="flex items-center gap-2 mr-auto">
+                                    <button onclick="openReportModal('${st.id}')" class="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-2xs" title="تقرير الطالب"><i class="fas fa-file-invoice"></i> تقرير</button>
+                                    <button onclick="openEditStudentModal('${st.id}')" class="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-2xs" title="تعديل"><i class="fas fa-edit"></i> تعديل</button>
+                                    <button onclick="deleteStudent('${st.id}')" class="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-2xs" title="حذف"><i class="fas fa-trash-alt"></i> حذف</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-${currentSec.columns.length} gap-4">
+                `;
+
+                currentSec.columns.forEach((col, cIdx) => {
+                    let colColor = columnColors[cIdx % columnColors.length];
+                    let avgScore = getAverageSlotScore(st, col.slots);
+                    let colMax = getColumnMaxScore(col.slots);
+                    
+                    let enteredCount = 0;
+                    col.slots.forEach(s => {
+                        let v = st.scores ? st.scores[s.id] : undefined;
+                        if (v !== undefined && v !== null && v !== '' && !isNaN(parseFloat(v))) enteredCount++;
+                    });
+                    let divLabel = enteredCount > 0 ? ` (÷ ${enteredCount})` : '';
+
+                    cardsHTML += `
+                        <div class="p-4 rounded-2xl border-2 ${colColor} space-y-3 shadow-2xs">
+                            <div class="text-xs font-black border-b border-slate-200/60 pb-2 mb-2 flex justify-between items-center">
+                                <span class="text-slate-900 font-black">${col.subTitle}</span>
+                                <span class="text-[11px] bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-blue-900 font-black shadow-2xs">المتوسط${divLabel}: ${avgScore} / ${colMax}</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                    `;
+
+                    col.slots.forEach(slot => {
+                        let slotMax = parseFloat(slot.max) || 10;
+                        let scoreVal = (st.scores && st.scores[slot.id] !== undefined && st.scores[slot.id] !== null) ? st.scores[slot.id] : '';
+                        cardsHTML += `
+                            <div class="text-center bg-white p-2.5 rounded-xl border border-slate-200/85 shadow-2xs hover:border-blue-400 transition space-y-1">
+                                <div class="text-[10px] text-slate-500 font-black">${slot.title}</div>
+                                <input type="number" step="0.5" min="0" max="${slotMax}" 
+                                    value="${scoreVal}" 
+                                    placeholder="-"
+                                    onchange="updateStudentScore('${st.id}', '${slot.id}', this.value, ${slotMax})" 
+                                    class="w-full text-center py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-900 focus:outline-none focus:border-blue-600 transition" title="الحد الأقصى: ${slotMax} (اتركه فارغاً لعدم احتسابه في القسمة)">
+                                <div class="text-[9px] text-slate-400 font-black tracking-tighter">من ${slotMax}</div>
+                            </div>
+                        `;
+                    });
+
+                    cardsHTML += `</div></div>`;
+                });
+
+                cardsHTML += `</div></div>`;
+            });
+
+            container.innerHTML = cardsHTML;
+        }
+
+        async function updateStudentScore(stdId, slotId, val, maxVal) {
+            let trimmedVal = (val || '').toString().trim();
+            let std = students.find(s => s.id === stdId);
+            if (!std) return;
+            if (!std.scores) std.scores = {};
+
+            if (trimmedVal === '') {
+                delete std.scores[slotId];
+                renderTable();
+                await saveAllToCloud();
+                return;
+            }
+
+            let numericVal = parseFloat(trimmedVal);
+            if (isNaN(numericVal)) {
+                delete std.scores[slotId];
+                renderTable();
+                return;
+            }
+            if (numericVal < 0) numericVal = 0;
+            
+            if (numericVal > maxVal) {
+                showToast(`عذراً، الدرجة (${numericVal}) أكبر من المسموح (الحد الأقصى لهذه المحاولة: ${maxVal})! ⚠️`, "error");
+                delete std.scores[slotId]; 
+                renderTable();
+                return;
+            }
+
+            std.scores[slotId] = numericVal;
+            renderTable();
+            await saveAllToCloud();
+        }
+
+        function populateClassOptions() {
+            const classFilter = document.getElementById('classFilter');
+            const stdClassSelect = document.getElementById('stdClassSelect');
+            const prevFilterVal = classFilter ? classFilter.value : 'all';
+            
+            // دمج الفصول المخصصة مع أي فصول موجودة فعلياً لدى الطلاب حتى لا يختفي أي طالب
+            const allKnownClasses = [...customClasses];
+            students.forEach(s => {
+                if (s.className && !allKnownClasses.includes(s.className)) {
+                    allKnownClasses.push(s.className);
+                }
+            });
+
+            let classOptionsHTML = '<option value="all">كل الفصول</option>';
+            let modalSelectHTML = '';
+            
+            allKnownClasses.forEach(c => {
+                classOptionsHTML += `<option value="${c}">${c}</option>`;
+                modalSelectHTML += `<option value="${c}">${c}</option>`;
+            });
+
+            if (classFilter) {
+                classFilter.innerHTML = classOptionsHTML;
+                if (prevFilterVal === 'all' || allKnownClasses.includes(prevFilterVal)) {
+                    classFilter.value = prevFilterVal;
+                }
+            }
+            if (stdClassSelect) stdClassSelect.innerHTML = modalSelectHTML;
+        }
+
+        async function deleteCurrentClassStudents() {
+            const classFilterVal = document.getElementById('classFilter').value;
+            if (classFilterVal === 'all') {
+                showToast("يرجى اختيار فصل محدد من قائمة (كل الفصول) أولاً لحذف طلابه.", "error");
+                return;
+            }
+            showCustomConfirm(`هل أنت متأكد من حذف جميع طلاب الفصل (${classFilterVal})؟`, async () => {
+                students = students.filter(s => s.className !== classFilterVal);
+                renderTable();
+                await saveAllToCloud();
+                showToast(`تم حذف طلاب الفصل ${classFilterVal} بنجاح.`, "success");
+            });
+        }
+
+        async function deleteAllStudentsConfirm() {
+            showCustomConfirm("تحذير تدميري: هل أنت متأكد من حذف جميع الطلاب نهائياً؟", async () => {
+                students = [];
+                renderTable();
+                await saveAllToCloud();
+                showToast("تم تصفية وحذف كافة الطلاب.", "success");
+            });
+        }
+
+        function openAddStudentModal() {
+            document.getElementById('editStudentId').value = '';
+            document.getElementById('stdNameInput').value = '';
+            document.getElementById('stdEmailInput').value = '';
+            document.getElementById('stdPhoneInput').value = '';
+            document.getElementById('allowedSearchInput').value = '';
+            populateClassOptions();
+            const resList = document.getElementById('searchResultsList');
+            if (resList) resList.classList.add('hidden');
+            document.getElementById('studentModalTitle').innerHTML = '<i class="fas fa-user-plus text-amber-400"></i> إضافة وتصنيف طالب';
+            document.getElementById('addStudentModal').classList.remove('hidden');
+        }
+
+        function openEditStudentModal(stdId) {
+            let std = students.find(s => s.id === stdId);
+            if (!std) return;
+            document.getElementById('editStudentId').value = std.id;
+            document.getElementById('stdNameInput').value = std.name;
+            document.getElementById('stdEmailInput').value = std.email;
+            populateClassOptions();
+            document.getElementById('stdClassSelect').value = std.className || customClasses[0];
+            document.getElementById('stdPhoneInput').value = std.phone || '';
+            document.getElementById('allowedSearchInput').value = '';
+            const resList = document.getElementById('searchResultsList');
+            if (resList) resList.classList.add('hidden');
+            document.getElementById('studentModalTitle').innerHTML = '<i class="fas fa-user-edit text-amber-400"></i> تعديل بيانات الطالب';
+            document.getElementById('addStudentModal').classList.remove('hidden');
+        }
+
+        async function handleSaveStudent(e) {
+            e.preventDefault();
+            const editId = document.getElementById('editStudentId').value;
+            const name = document.getElementById('stdNameInput').value.trim();
+            const email = document.getElementById('stdEmailInput').value.trim();
+            const className = document.getElementById('stdClassSelect').value;
+            const phone = document.getElementById('stdPhoneInput').value.trim();
+
+            if (!name || !email) {
+                showToast("يرجى ملء كافة الحقول الإلزامية.", "error");
+                return;
+            }
+
+            if (editId) {
+                let std = students.find(s => s.id === editId);
+                if (std) {
+                    std.name = name;
+                    std.email = email;
+                    std.className = className;
+                    std.phone = phone;
+                    showToast("تم تحديث بيانات الطالب بنجاح!", "success");
+                }
+            } else {
+                let exists = students.find(s => s.email.toLowerCase() === email.toLowerCase());
+                if (exists) {
+                    showToast("هذا الطالب مضاف بالفعل.", "error");
+                    return;
+                }
+                students.push({
+                    id: 'std_' + Date.now(),
+                    name: name,
+                    email: email,
+                    className: className,
+                    phone: phone,
+                    scores: {}
+                });
+                showToast("تمت إضافة الطالب الجديد بنجاح!", "success");
+            }
+
+            students = sortStudentsAlphabetically(students);
+            renderTable();
+            closeModal('addStudentModal');
+            await saveAllToCloud();
+        }
+
+        async function deleteStudent(stdId) {
+            showCustomConfirm("هل أنت متأكد من حذف هذا الطالب؟", async () => {
+                students = students.filter(s => s.id !== stdId);
+                renderTable();
+                await saveAllToCloud();
+                showToast("تم حذف الطالب.", "success");
+            });
+        }
+
+        function openManageClassesModal() {
+            renderClassesList();
+            document.getElementById('manageClassesModal').classList.remove('hidden');
+        }
+
+        function renderClassesList() {
+            const container = document.getElementById('classListContainer');
+            let html = '';
+            customClasses.forEach((c, idx) => {
+                html += `
+                    <div class="flex items-center justify-between bg-slate-50 p-2.5 rounded-xl border border-slate-200 font-black">
+                        <span class="text-xs font-black text-slate-800">${c}</span>
+                        <button onclick="removeClass('${idx}')" class="text-rose-600 hover:text-rose-800 text-xs font-black px-2 py-1 bg-rose-50 rounded-lg">حذف</button>
+                    </div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        async function addNewClass() {
+            const input = document.getElementById('newClassNameInput');
+            const val = input.value.trim();
+            if (val && !customClasses.includes(val)) {
+                customClasses.push(val);
+                input.value = '';
+                populateClassOptions();
+                renderClassesList();
+                await saveAllToCloud();
+                showToast("تمت إضافة الفصل بنجاح!", "success");
+            }
+        }
+
+        async function removeClass(idx) {
+            if (customClasses.length <= 1) {
+                showToast("يجب الإبقاء على فصل واحد على الأقل.", "error");
+                return;
+            }
+            customClasses.splice(idx, 1);
+            populateClassOptions();
+            renderClassesList();
+            await saveAllToCloud();
+        }
+
+        function openBulkImportModal() {
+            document.getElementById('bulkInputText').value = '';
+            document.getElementById('bulkImportModal').classList.remove('hidden');
+        }
+
+        async function processBulkStudents() {
+            const rawText = document.getElementById('bulkInputText').value.trim();
+            if (!rawText) return;
+            const lines = rawText.split('\n').map(l => l.trim()).filter(l => l);
+            let count = 0;
+
+            for (let i = 0; i < lines.length; i++) {
+                let l1 = lines[i];
+                let l2 = lines[i + 1];
+                if (!l2) break;
+
+                let name = "", email = "";
+                if (!l1.includes('@') && l2.includes('@')) {
+                    name = l1; email = l2.toLowerCase(); i++;
+                } else if (l1.includes('@') && !l2.includes('@')) {
+                    email = l1.toLowerCase(); name = l2; i++;
+                }
+
+                if (name && email) {
+                    let exists = students.find(s => s.email === email);
+                    if (!exists) {
+                        students.push({
+                            id: 'std_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+                            name: name,
+                            email: email,
+                            className: customClasses[0] || '1/1',
+                            scores: {}
+                        });
+                        count++;
+                    }
+                }
+            }
+            students = sortStudentsAlphabetically(students);
+            renderTable();
+            closeModal('bulkImportModal');
+            await saveAllToCloud();
+            showToast(`تمت معالجة وإضافة ${count} طالب للسحابة بنجاح!`, "success");
+        }
+
+        function openReportModal(stdId) {
+            let std = students.find(s => s.id === stdId);
+            if (!std) return;
+            currentReportStudent = std;
+            renderDirectStudentReport(std);
+            document.getElementById('reportModal').classList.add('hidden');
+        }
+
+        function copyDirectReportLink() {
+            if (!currentReportStudent || !currentReportStudent.email) return;
+            const baseUrl = window.location.href.split('#')[0];
+            const reportUrl = `${baseUrl}#report=${currentReportStudent.email.trim()}`;
+            copyToClipboardFallback(reportUrl, "تم نسخ رابط التقرير المباشر (بايميل الطالب) بنجاح! 📋");
+        }
+
+        async function queryStudentGrades() {
+            const query = document.getElementById('studentQueryInput').value.trim().toLowerCase();
+            const resultDiv = document.getElementById('studentQueryResult');
+            
+            if (!query) {
+                resultDiv.innerHTML = '<div class="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-600 text-xs font-black text-center">الرجاء إدخال بريد منصة مدرستي الخاص بك.</div>';
+                return;
+            }
+
+            resultDiv.innerHTML = '<div class="p-4 bg-slate-50 rounded-xl text-center text-slate-500 text-xs font-black"><i class="fas fa-spinner fa-spin"></i> جاري البحث عن تقريرك الشامل في السحابة...</div>';
+
+            if (db) {
+                try {
+                    const doc = await db.collection("app_data").doc("main_state").get();
+                    if (doc.exists) {
+                        const d = doc.data();
+                        if (d.students) students = sortStudentsAlphabetically(d.students);
+                        if (d.accessSettings) accessSettings = Object.assign({}, accessSettings, d.accessSettings);
+                    }
+                } catch(e) {}
+            }
+
+            let std = students.find(s => s.email.toLowerCase() === query || s.name.toLowerCase().includes(query));
+            
+            if (!std) {
+                const generalAccess = checkStudentAccess(null);
+                if (!generalAccess.allowed) {
+                    resultDiv.innerHTML = renderAccessBlockedCard(generalAccess.reason);
+                    return;
+                }
+                resultDiv.innerHTML = `
+                    <div class="p-5 bg-amber-50 border border-amber-200 rounded-xl space-y-2 text-center text-xs font-black">
+                        <i class="fas fa-exclamation-triangle text-amber-600 text-lg"></i>
+                        <div class="font-black text-amber-900">لم يتم العثور على سجل درجات لهذا البريد حالياً.</div>
+                        <p class="text-slate-500 text-[11px] font-black">تأكد من كتابة البريد الإلكتروني الرسمي بدقة، أو تواصل مع د / سامي محمد العمر.</p>
+                    </div>`;
+                return;
+            }
+
+            const access = checkStudentAccess(std);
+            if (!access.allowed) {
+                resultDiv.innerHTML = renderAccessBlockedCard(access.reason);
+                return;
+            }
+
+            renderDirectStudentReport(std);
+            resultDiv.innerHTML = document.getElementById('directReportPrintArea').innerHTML;
+            document.getElementById('directStudentReportView').classList.add('hidden');
+            document.getElementById('studentView').classList.remove('hidden');
+            document.getElementById('globalBackToPlatformBtn').classList.add('hidden');
+        }
+
+        function copyStudentPortalLink() {
+            const portalUrl = window.location.href.split('#')[0] + '#student';
+            copyToClipboardFallback(portalUrl, "تم نسخ رابط بوابة الطلاب الثابت بنجاح! 📋 يمكنك مشاركته مع الطلاب.");
+        }
+
+        function shareStudentPortalWhatsApp() {
+            const portalUrl = window.location.href.split('#')[0] + '#student';
+            const msg = `السلام عليكم ورحمة الله وبركاته،\nبوابة استعلام درجات الطلاب - مادة القرآن الكريم وتفسيره\nثانوية الأمير عبدالمجيد بن عبدالعزيز | معلم المادة: د / سامي محمد العمر\n\nيمكنك الاستعلام عن درجاتك وتقريرك التفصيلي عبر الرابط التالي:\n${portalUrl}`;
+            window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+        }
+
+        function shareReportWhatsApp() {
+            if (!currentReportStudent || !currentReportStudent.email) return;
+            const totals = calculateCategoryTotals(currentReportStudent);
+            const pct = Math.round((totals.grandTotal / 100) * 100) || 0;
+            const baseUrl = window.location.href.split('#')[0];
+            const reportUrl = `${baseUrl}#report=${currentReportStudent.email.trim()}`;
+            let msg = `السلام عليكم ورحمة الله وبركاته،\nتقرير درجات الطالب: *${currentReportStudent.name}*\nمادة القرآن الكريم وتفسيره - ثانوية الأمير عبدالمجيد بن عبدالعزيز\nمعلم المادة: د / سامي محمد العمر\n----------------------------\nالمجموع النهائي: *${totals.grandTotal}* من 100 (النسبة: ${pct}%)\n\nيمكنك الاطلاع على تقريرك التفصيلي عبر الرابط:\n${reportUrl}\n\nنتمنى لك التوفيق 🌟`;
+            window.open(`https://wa.me/${currentReportStudent.phone || ''}?text=` + encodeURIComponent(msg), '_blank');
+        }
+
+        function copyReportText() {
+            if (!currentReportStudent) return;
+            const totals = calculateCategoryTotals(currentReportStudent);
+            const pct = Math.round((totals.grandTotal / 100) * 100) || 0;
+            let msg = `تقرير درجات الطالب: ${currentReportStudent.name}\nالمجموع الكلي النهائي: ${totals.grandTotal} من 100 (${pct}%)\n`;
+            copyToClipboardFallback(msg, "تم نسخ التقرير للحافظة! 📋");
+        }
+
+        async function saveAllToCloud(silent = false) {
+            students = sortStudentsAlphabetically(students);
+            saveLocalBackup();
+            if (!db) return;
+            try {
+                await db.collection("app_data").doc("main_state").set({
+                    students: students,
+                    classes: customClasses,
+                    sectionsConfig: twoRowsSectionsConfig,
+                    accessSettings: accessSettings,
+                    updatedAt: new Date().toLocaleString('ar-SA')
+                });
+                setCloudSyncStatus('ok', `متصل بالسحابة • عدد الطلاب: ${students.length}`);
+                if (!silent) {
+                    showToast("تم حفظ صفوف الأقسام والدرجات وإعدادات الدخول بالسحابة بنجاح! 💾", "success");
+                }
+            } catch(e) {
+                console.error("Cloud save error:", e);
+                setCloudSyncStatus('error', 'تعذرت المزامنة بالسحابة');
+                if (!silent) {
+                    showToast("تعذرت المزامنة بالسحابة.", "error");
+                }
+            }
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            const text = document.getElementById('toastMessage');
+            text.innerText = msg;
+            icon.className = type === 'error' ? "fas fa-exclamation-circle text-rose-400 text-base" : "fas fa-check-circle text-emerald-400 text-base";
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+        }
+
+        function copyToClipboardFallback(text, successMsg) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg, "success");
+            } catch (err) {
+                showToast("تعذر النسخ التلقائي.", "error");
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function copyClassStudentsNamesAndEmails() {
+            const select = document.getElementById('copyNamesClassSelect');
+            let html = '';
+            customClasses.forEach(c => {
+                html += `<option value="${c}">${c}</option>`;
+            });
+            select.innerHTML = html;
+            const currentFilter = document.getElementById('classFilter').value;
+            if (currentFilter && currentFilter !== 'all') {
+                select.value = currentFilter;
+            }
+            document.getElementById('classNamesModal').classList.remove('hidden');
+        }
+
+        function executeCopyClassNamesAndEmails() {
+            const className = document.getElementById('copyNamesClassSelect').value;
+            closeModal('classNamesModal');
+
+            const classStudents = sortStudentsAlphabetically(students.filter(s => (s.className || '1/1') === className));
+            if (classStudents.length === 0) {
+                showToast(`لا توجد سجلات طلاب مسجلة لفصل (${className}) حالياً.`, "error");
+                return;
+            }
+
+            let textOutput = "";
+            classStudents.forEach(st => {
+                textOutput += `${st.name}\n${st.email}\n`;
+            });
+
+            copyToClipboardFallback(textOutput, `تم نسخ أسماء وإيميلات طلاب الفصل (${className}) بنجاح جاهزة للصق في الرفع الجماعي! 📋`);
+        }
+
+        function copyClassStudentsReportsLinks() {
+            const select = document.getElementById('copyLinksClassSelect');
+            let html = '';
+            customClasses.forEach(c => {
+                html += `<option value="${c}">${c}</option>`;
+            });
+            select.innerHTML = html;
+            const currentFilter = document.getElementById('classFilter').value;
+            if (currentFilter && currentFilter !== 'all') {
+                select.value = currentFilter;
+            }
+            document.getElementById('classLinksModal').classList.remove('hidden');
+        }
+
+        function executeCopyClassLinks() {
+            const className = document.getElementById('copyLinksClassSelect').value;
+            closeModal('classLinksModal');
+
+            const classStudents = sortStudentsAlphabetically(students.filter(s => (s.className || '1/1') === className));
+            if (classStudents.length === 0) {
+                showToast(`لا توجد سجلات طلاب مسجلة لفصل (${className}) حالياً.`, "error");
+                return;
+            }
+
+            const baseUrl = window.location.href.split('#')[0];
+            let textOutput = `🔗 روابط تقارير طلاب الفصل (${className}) - د / سامي محمد العمر\n-----------------------------------\n`;
+            
+            classStudents.forEach((st, idx) => {
+                const reportUrl = `${baseUrl}#report=${encodeURIComponent(st.email.trim())}`;
+                textOutput += `${idx + 1}. ${st.name}: ${reportUrl}\n`;
+            });
+
+            copyToClipboardFallback(textOutput, `تم نسخ روابط تقارير جميع طلاب الفصل (${className}) بنجاح! 📋`);
+        }
+    </script>
+</body>
+</html>
